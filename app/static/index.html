@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
 .wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}
-.logo{font-weight:800;letter-spacing:-.02em;font-size:20px}.logo span{color:var(--acc)}
+.logo{font-weight:800;letter-spacing:-.02em;font-size:20px}.logo span{color:var(--acc)}.logo .by{font-weight:500;font-size:14px;color:var(--mute);margin-left:10px;letter-spacing:0;text-decoration:none}.logo .by:hover{color:var(--ink)}
 header a{color:var(--mute);font-size:14px}.lang{background:none;color:var(--ink);border:1px solid var(--line);padding:4px 10px;font-size:13px;border-radius:8px;margin-right:10px}
 h1{font:700 clamp(32px,5vw,52px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.02em;margin:0 0 16px;max-width:760px}
 .lead{color:var(--mute);font-size:18px;max-width:640px;margin:0 0 28px}
@@ -45,7 +45,7 @@ footer{margin-top:64px;color:var(--mute);font-size:13px}
 </style>
 </head>
 <body><div class="wrap">
-<header><div class="logo">Agent<span>Lens</span></div><nav><button class="lang" id="lg"></button> <a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></nav></header>
+<header><div class="logo">Agent<span>Lens</span><a class="by" href="https://maxim-nikitin.com" target="_blank">by Maxim Nikitin</a></div><nav><button class="lang" id="lg"></button> <a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></nav></header>
 <h1 data-i="h1"></h1>
 <p class="lead" data-i="lead"></p>
 <form id="f"><input id="u" required><button id="b" data-i="btn"></button></form>
