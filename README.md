@@ -22,7 +22,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 ## How to use
 1. Enter a store address, e.g. `allbirds.com`.
 2. Get a 0–100 score, a prioritized "fix this first" list, the status of each AI bot, and details for every check.
-3. Switch EN / RU in the top-right corner. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
+3. Switch EN / ES / RU in the top-right corner. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
 
 ## How it works
 

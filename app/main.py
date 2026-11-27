@@ -31,7 +31,7 @@ def rate_limit(ip: str, limit=10, window=60):
     now = time.time()
     _hits[ip] = [t for t in _hits[ip] if now - t < window]
     if len(_hits[ip]) >= limit:
-        raise HTTPException(429, {"ru": "Слишком много запросов, подождите минуту", "en": "Too many requests, please wait a minute"})
+        raise HTTPException(429, {"ru": "Слишком много запросов, подождите минуту", "en": "Too many requests, please wait a minute", "es": "Demasiadas solicitudes, espera un minuto"})
     _hits[ip].append(now)
 
 
@@ -44,16 +44,16 @@ async def llm_answer(report: dict) -> dict | None:
             "problems": [c["title"]["en"] + ": " + c["detail"]["en"] for c in report["checks"] if c["status"] != "pass"]}
     prompt = ("You are an AI shopping assistant. A shopper asks: 'Should I buy this product here, how much is it and is it in stock?'. "
               "Answer ONLY from the data below that you could extract from the site; if data is missing, say honestly what is missing. "
-              "3-4 sentences. Return JSON {\"en\": \"answer in English\", \"ru\": \"the same answer in Russian\"} and nothing else.\n"
+              "3-4 sentences. Return JSON {\"en\": \"answer in English\", \"es\": \"the same answer in Spanish\", \"ru\": \"the same answer in Russian\"} and nothing else.\n"
               + json.dumps(seen, ensure_ascii=False)[:3000])
     try:
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions",
                              headers={"Authorization": f"Bearer {key}"},
-                             json={"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "max_tokens": 500, "temperature": 0.2, "response_format": {"type": "json_object"},
+                             json={"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "max_tokens": 700, "temperature": 0.2, "response_format": {"type": "json_object"},
                                    "messages": [{"role": "user", "content": prompt}]})
             ans = json.loads(r.json()["choices"][0]["message"]["content"])
-            return {"ru": ans["ru"], "en": ans["en"]}
+            return {"ru": ans["ru"], "en": ans["en"], "es": ans.get("es", ans["en"])}
     except Exception:
         return None
 

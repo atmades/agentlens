@@ -1,7 +1,7 @@
 """AgentLens audit: how AI agents (ChatGPT, Claude, Perplexity, Gemini) see an online store.
 
-Every human-readable text is produced in two languages at once: L("рус", "eng") -> {"ru": ..., "en": ...}.
-The frontend shows the one the user picked, so a saved report works in both languages.
+Every human-readable text is produced in three languages at once: L("рус", "eng", "esp") -> {"ru", "en", "es"}.
+The frontend shows the one the user picked, so a saved report works in every language.
 """
 import asyncio, ipaddress, json, os, re, socket, time
 from urllib.parse import urljoin, urlparse
@@ -11,16 +11,16 @@ import httpx
 from bs4 import BeautifulSoup
 
 AI_BOTS = {
-    "GPTBot": ("OpenAI (обучение)", "OpenAI (training)"),
-    "OAI-SearchBot": ("ChatGPT Search", "ChatGPT Search"),
-    "ChatGPT-User": ("ChatGPT (действия пользователя)", "ChatGPT (user actions)"),
-    "ClaudeBot": ("Anthropic (обучение)", "Anthropic (training)"),
-    "Claude-SearchBot": ("Claude Search", "Claude Search"),
-    "Claude-User": ("Claude (действия пользователя)", "Claude (user actions)"),
-    "PerplexityBot": ("Perplexity", "Perplexity"),
-    "Google-Extended": ("Gemini", "Gemini"),
-    "Applebot-Extended": ("Apple Intelligence", "Apple Intelligence"),
-    "CCBot": ("Common Crawl", "Common Crawl"),
+    "GPTBot": ("OpenAI (обучение)", "OpenAI (training)", "OpenAI (entrenamiento)"),
+    "OAI-SearchBot": ("ChatGPT Search", "ChatGPT Search", "ChatGPT Search"),
+    "ChatGPT-User": ("ChatGPT (действия пользователя)", "ChatGPT (user actions)", "ChatGPT (acciones del usuario)"),
+    "ClaudeBot": ("Anthropic (обучение)", "Anthropic (training)", "Anthropic (entrenamiento)"),
+    "Claude-SearchBot": ("Claude Search", "Claude Search", "Claude Search"),
+    "Claude-User": ("Claude (действия пользователя)", "Claude (user actions)", "Claude (acciones del usuario)"),
+    "PerplexityBot": ("Perplexity", "Perplexity", "Perplexity"),
+    "Google-Extended": ("Gemini", "Gemini", "Gemini"),
+    "Applebot-Extended": ("Apple Intelligence", "Apple Intelligence", "Apple Intelligence"),
+    "CCBot": ("Common Crawl", "Common Crawl", "Common Crawl"),
 }
 SEARCH_BOTS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
@@ -30,14 +30,14 @@ UA = "AgentLensAudit/1.0 (+https://github.com/atmades/agentlens)"
 ALLOW_PRIVATE = os.getenv("ALLOW_PRIVATE") == "1"
 
 
-def L(ru: str, en: str) -> dict:
-    return {"ru": ru, "en": en}
+def L(ru: str, en: str, es: str) -> dict:
+    return {"ru": ru, "en": en, "es": es}
 
 
 class AuditError(Exception):
-    def __init__(self, ru: str, en: str):
+    def __init__(self, ru: str, en: str, es: str):
         super().__init__(en)
-        self.msg = L(ru, en)
+        self.msg = L(ru, en, es)
 
 
 def normalize_url(raw: str) -> str:
@@ -46,7 +46,7 @@ def normalize_url(raw: str) -> str:
         raw = "https://" + raw
     p = urlparse(raw)
     if not p.hostname:
-        raise AuditError("Некорректный адрес", "Invalid address")
+        raise AuditError("Некорректный адрес", "Invalid address", "Dirección no válida")
     return f"{p.scheme}://{p.netloc}"
 
 
@@ -57,11 +57,11 @@ def guard_ssrf(host: str):
     try:
         infos = socket.getaddrinfo(host, None)
     except socket.gaierror:
-        raise AuditError("Домен не найден", "Domain not found")
+        raise AuditError("Домен не найден", "Domain not found", "Dominio no encontrado")
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            raise AuditError("Внутренние адреса запрещены", "Internal addresses are not allowed")
+            raise AuditError("Внутренние адреса запрещены", "Internal addresses are not allowed", "No se permiten direcciones internas")
 
 
 def jsonld_items(soup: BeautifulSoup) -> list[dict]:
@@ -114,7 +114,7 @@ def product_from_links(soup: BeautifulSoup, base: str) -> list[str]:
     return [u for u in urls if is_product(u, base)][:3]
 
 
-T_PRODUCT = L("Разметка Product (schema.org)", "Product markup (schema.org)")
+T_PRODUCT = L("Разметка Product (schema.org)", "Product markup (schema.org)", "Marcado Product (schema.org)")
 
 
 def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
@@ -127,9 +127,11 @@ def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
     if not prods:
         return [check("product_schema", T_PRODUCT, False, 20,
                       L(f"На странице товара {url} нет JSON-LD Product — агент не поймёт цену и наличие.",
-                        f"The product page {url} has no JSON-LD Product — agents can't read price or availability."),
+                        f"The product page {url} has no JSON-LD Product — agents can't read price or availability.",
+                        f"La página de producto {url} no tiene JSON-LD Product — los agentes no pueden leer precio ni stock."),
                       L("Добавьте JSON-LD Product с name, image, description, brand, sku/gtin и offers (price, priceCurrency, availability).",
-                        "Add JSON-LD Product with name, image, description, brand, sku/gtin and offers (price, priceCurrency, availability)."))], None
+                        "Add JSON-LD Product with name, image, description, brand, sku/gtin and offers (price, priceCurrency, availability).",
+                        "Agrega JSON-LD Product con name, image, description, brand, sku/gtin y offers (price, priceCurrency, availability)."))], None
     p = prods[0]
     offers = p.get("offers") or {}
     if isinstance(offers, list):
@@ -150,9 +152,11 @@ def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
     name, ms = str(p.get("name", ""))[:60], ", ".join(missing)
     res = [check("product_schema", T_PRODUCT, status == "pass", 20,
                  L(f"Найден Product «{name}». " + (f"Нет полей: {ms}." if missing else "Все ключевые поля на месте."),
-                   f"Found Product “{name}”. " + (f"Missing: {ms}." if missing else "All key fields present.")),
+                   f"Found Product “{name}”. " + (f"Missing: {ms}." if missing else "All key fields present."),
+                   f"Producto encontrado: “{name}”. " + (f"Faltan: {ms}." if missing else "Todos los campos clave están presentes.")),
                  L(f"Заполните в JSON-LD: {ms}. Без цены/наличия агенты не порекомендуют товар.",
-                   f"Fill in JSON-LD: {ms}. Without price/availability agents won't recommend the product."), status)]
+                   f"Fill in JSON-LD: {ms}. Without price/availability agents won't recommend the product.",
+                   f"Completa en JSON-LD: {ms}. Sin precio ni stock los agentes no recomendarán el producto."), status)]
     brand = p.get("brand")
     summary = {"name": p.get("name"), "brand": brand.get("name") if isinstance(brand, dict) else brand, "sku": p.get("sku"),
                "price": offers.get("price"), "currency": offers.get("priceCurrency"),
@@ -175,7 +179,7 @@ async def run_audit(raw_url: str) -> dict:
             fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"))
         if home is None or (home.status_code >= 400 and home.status_code not in (401, 403, 429, 503)):
             code = home.status_code if home else "—"
-            raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})")
+            raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})", f"El sitio no respondió ({code})")
         load_ms = int((time.monotonic() - t0) * 1000)
         checks = []
 
@@ -186,20 +190,24 @@ async def run_audit(raw_url: str) -> dict:
         blocked = [b for b, v in bots.items() if not v["allowed"]]
         sb = [b for b in blocked if b in SEARCH_BOTS]
         bl, sbl = ", ".join(blocked), ", ".join(sb)
-        checks.append(check("robots", L("Доступ ИИ-ботов (robots.txt)", "AI bot access (robots.txt)"), not sb, 20,
+        checks.append(check("robots", L("Доступ ИИ-ботов (robots.txt)", "AI bot access (robots.txt)", "Acceso de bots de IA (robots.txt)"), not sb, 20,
                             L("Все поисковые/агентные боты допущены." if not blocked else f"Заблокированы: {bl}.",
-                              "All search/agent bots are allowed." if not blocked else f"Blocked: {bl}."),
+                              "All search/agent bots are allowed." if not blocked else f"Blocked: {bl}.",
+                              "Todos los bots de búsqueda/agentes tienen acceso." if not blocked else f"Bloqueados: {bl}."),
                             L(f"Разрешите в robots.txt хотя бы поисковых ботов ({sbl}) — иначе магазин не попадёт в ответы ChatGPT/Claude/Perplexity.",
-                              f"Allow at least the search bots ({sbl}) in robots.txt — otherwise the store won't appear in ChatGPT/Claude/Perplexity answers."),
+                              f"Allow at least the search bots ({sbl}) in robots.txt — otherwise the store won't appear in ChatGPT/Claude/Perplexity answers.",
+                              f"Permite al menos los bots de búsqueda ({sbl}) en robots.txt — si no, la tienda no aparecerá en las respuestas de ChatGPT/Claude/Perplexity."),
                             "pass" if not blocked else ("fail" if sb else "warn")))
 
         # 2. llms.txt
         has_llms = llms is not None and llms.status_code == 200 and len(llms.text.strip()) > 20 and "<html" not in llms.text[:500].lower()
-        checks.append(check("llms_txt", L("Файл llms.txt", "llms.txt file"), has_llms, 5,
+        checks.append(check("llms_txt", L("Файл llms.txt", "llms.txt file", "Archivo llms.txt"), has_llms, 5,
                             L("Найден /llms.txt." if has_llms else "Нет /llms.txt — краткой карты сайта для LLM.",
-                              "Found /llms.txt." if has_llms else "No /llms.txt — a short site map for LLMs."),
+                              "Found /llms.txt." if has_llms else "No /llms.txt — a short site map for LLMs.",
+                              "Se encontró /llms.txt." if has_llms else "No hay /llms.txt — un mapa breve del sitio para LLMs."),
                             L("Создайте /llms.txt: описание магазина, категории, ссылки на доставку/возврат/контакты (формат llmstxt.org).",
-                              "Create /llms.txt: store description, categories, links to shipping/returns/contacts (llmstxt.org format)."),
+                              "Create /llms.txt: store description, categories, links to shipping/returns/contacts (llmstxt.org format).",
+                              "Crea /llms.txt: descripción de la tienda, categorías, enlaces a envíos/devoluciones/contacto (formato llmstxt.org)."),
                             None if has_llms else "warn"))
 
         # 3. sitemap (direct, from robots.txt, or a product child of a sitemap index)
@@ -216,11 +224,13 @@ async def run_audit(raw_url: str) -> dict:
                 r = await fetch(client, prod_child)
                 if r is not None and r.status_code == 200:
                     sm_text = r.text
-        checks.append(check("sitemap", L("Карта сайта (sitemap.xml)", "Sitemap (sitemap.xml)"), bool(sm_text), 10,
+        checks.append(check("sitemap", L("Карта сайта (sitemap.xml)", "Sitemap (sitemap.xml)", "Mapa del sitio (sitemap.xml)"), bool(sm_text), 10,
                             L("Sitemap найден." if sm_text else "Sitemap не найден ни в /sitemap.xml, ни в robots.txt.",
-                              "Sitemap found." if sm_text else "No sitemap at /sitemap.xml or in robots.txt."),
+                              "Sitemap found." if sm_text else "No sitemap at /sitemap.xml or in robots.txt.",
+                              "Sitemap encontrado." if sm_text else "No hay sitemap en /sitemap.xml ni en robots.txt."),
                             L("Опубликуйте sitemap.xml и укажите его в robots.txt строкой «Sitemap: …».",
-                              "Publish sitemap.xml and reference it in robots.txt with a “Sitemap: …” line.")))
+                              "Publish sitemap.xml and reference it in robots.txt with a “Sitemap: …” line.",
+                              "Publica sitemap.xml e indícalo en robots.txt con una línea “Sitemap: …”.")))
 
         # 4. Bot wall + content without JavaScript
         soup = BeautifulSoup(home.text, "html.parser")
@@ -229,15 +239,19 @@ async def run_audit(raw_url: str) -> dict:
             s.decompose()
         text_len = len(textsoup.get_text(" ", strip=True))
         walled = home.status_code in (401, 403, 429, 503) or (text_len < 300 and bool(BOT_WALL.search(home.text)))
-        checks.append(check("bot_wall", L("Антибот-защита пропускает агентов", "Anti-bot protection lets agents in"), not walled, 20,
+        checks.append(check("bot_wall", L("Антибот-защита пропускает агентов", "Anti-bot protection lets agents in", "La protección anti-bots deja pasar a los agentes"), not walled, 20,
                             L("Главная отдаётся обычному боту без капчи." if not walled else "Сайт показывает боту капчу/заглушку вместо страницы — ИИ-агенты увидят то же самое.",
-                              "The home page is served to a plain bot without a CAPTCHA." if not walled else "The site shows bots a CAPTCHA/placeholder instead of the page — AI agents see the same."),
+                              "The home page is served to a plain bot without a CAPTCHA." if not walled else "The site shows bots a CAPTCHA/placeholder instead of the page — AI agents see the same.",
+                              "La página de inicio se entrega a un bot sin CAPTCHA." if not walled else "El sitio muestra a los bots un CAPTCHA o una página de bloqueo — los agentes de IA ven lo mismo."),
                             L("Добавьте в исключения WAF/Cloudflare верифицированных ИИ-ботов (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot).",
-                              "Allowlist verified AI bots (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot) in your WAF/Cloudflare.")))
-        checks.append(check("ssr", L("Контент виден без JavaScript", "Content visible without JavaScript"), text_len > 500, 15,
-                            L(f"В HTML без выполнения JS ~{text_len} символов текста.", f"~{text_len} characters of text in HTML without running JS."),
+                              "Allowlist verified AI bots (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot) in your WAF/Cloudflare.",
+                              "Agrega a la lista de permitidos de tu WAF/Cloudflare los bots de IA verificados (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot).")))
+        checks.append(check("ssr", L("Контент виден без JavaScript", "Content visible without JavaScript", "Contenido visible sin JavaScript"), text_len > 500, 15,
+                            L(f"В HTML без выполнения JS ~{text_len} символов текста.", f"~{text_len} characters of text in HTML without running JS.",
+                              f"~{text_len} caracteres de texto en el HTML sin ejecutar JS."),
                             L("Большинство ИИ-краулеров не исполняют JS. Включите серверный рендеринг (SSR) или пререндер каталога.",
-                              "Most AI crawlers don't run JS. Enable server-side rendering (SSR) or prerender the catalog."),
+                              "Most AI crawlers don't run JS. Enable server-side rendering (SSR) or prerender the catalog.",
+                              "La mayoría de los crawlers de IA no ejecutan JS. Activa el renderizado en servidor (SSR) o prerenderiza el catálogo."),
                             "pass" if text_len > 500 else ("warn" if text_len > 150 else "fail")))
 
         # 5. Home page meta
@@ -246,19 +260,22 @@ async def run_audit(raw_url: str) -> dict:
         og = soup.find("meta", property="og:title")
         lang = soup.html.get("lang") if soup.html else None
         miss = ", ".join(n for n, v in (("title", title), ("meta description", desc and desc.get("content")), ("og:title", og), ("lang", lang)) if not v)
-        checks.append(check("meta", L("Мета-данные главной", "Home page meta data"), not miss, 10,
+        checks.append(check("meta", L("Мета-данные главной", "Home page meta data", "Metadatos de la página de inicio"), not miss, 10,
                             L("title, description, Open Graph и lang на месте." if not miss else f"Не хватает: {miss}.",
-                              "title, description, Open Graph and lang are present." if not miss else f"Missing: {miss}."),
-                            L(f"Добавьте: {miss}.", f"Add: {miss}."), None if not miss else "warn"))
+                              "title, description, Open Graph and lang are present." if not miss else f"Missing: {miss}.",
+                              "title, description, Open Graph y lang están presentes." if not miss else f"Faltan: {miss}."),
+                            L(f"Добавьте: {miss}.", f"Add: {miss}.", f"Agrega: {miss}."), None if not miss else "warn"))
 
         # 6. Organization / store
         items = jsonld_items(soup)
         org = any(has_type(i, t) for i in items for t in ("Organization", "OnlineStore", "Store", "LocalBusiness", "WebSite"))
-        checks.append(check("org_schema", L("Разметка Organization / WebSite", "Organization / WebSite markup"), org, 10,
+        checks.append(check("org_schema", L("Разметка Organization / WebSite", "Organization / WebSite markup", "Marcado Organization / WebSite"), org, 10,
                             L("Найдена разметка бренда." if org else "Нет JSON-LD Organization/WebSite — агенту сложнее связать сайт с брендом.",
-                              "Brand markup found." if org else "No JSON-LD Organization/WebSite — harder for agents to link the site to the brand."),
+                              "Brand markup found." if org else "No JSON-LD Organization/WebSite — harder for agents to link the site to the brand.",
+                              "Se encontró el marcado de la marca." if org else "No hay JSON-LD Organization/WebSite — a los agentes les cuesta vincular el sitio con la marca."),
                             L("Добавьте JSON-LD Organization (name, logo, url, sameAs: соцсети) и WebSite с SearchAction.",
-                              "Add JSON-LD Organization (name, logo, url, sameAs: social links) and WebSite with SearchAction.")))
+                              "Add JSON-LD Organization (name, logo, url, sameAs: social links) and WebSite with SearchAction.",
+                              "Agrega JSON-LD Organization (name, logo, url, sameAs: redes sociales) y WebSite con SearchAction.")))
 
         # 7. Product page: try up to 3 candidates, take the first with Product markup
         candidates = list(dict.fromkeys((product_from_sitemap(sm_text, base) if sm_text else []) + product_from_links(soup, base)))[:3]
@@ -272,18 +289,22 @@ async def run_audit(raw_url: str) -> dict:
                 break
         checks += pc or [check("product_schema", T_PRODUCT, False, 20,
                                L("Не нашли доступной карточки товара по sitemap и ссылкам главной.",
-                                 "No reachable product page found via sitemap or home page links."),
+                                 "No reachable product page found via sitemap or home page links.",
+                                 "No se encontró ninguna página de producto accesible en el sitemap ni en los enlaces de inicio."),
                                L("Сделайте карточки товаров доступными по прямым ссылкам и добавьте их в sitemap.",
-                                 "Make product pages reachable by direct links and add them to the sitemap."), "warn")]
+                                 "Make product pages reachable by direct links and add them to the sitemap.",
+                                 "Haz que las páginas de producto sean accesibles con enlaces directos y agrégalas al sitemap."), "warn")]
 
         # 8. Shipping / returns policies — agents answer these questions
         policy = re.search(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)",
                            " ".join(a.get("href", "") + " " + a.get_text() for a in soup.find_all("a")), re.I)
-        checks.append(check("policies", L("Ссылки на доставку и возврат", "Shipping and returns links"), bool(policy), 10,
+        checks.append(check("policies", L("Ссылки на доставку и возврат", "Shipping and returns links", "Enlaces a envíos y devoluciones"), bool(policy), 10,
                             L("Есть ссылки на условия доставки/возврата." if policy else "Агент не находит условия доставки и возврата с главной.",
-                              "Shipping/returns links found." if policy else "Agents can't find shipping and returns terms from the home page."),
+                              "Shipping/returns links found." if policy else "Agents can't find shipping and returns terms from the home page.",
+                              "Hay enlaces a envíos/devoluciones." if policy else "Los agentes no encuentran las condiciones de envío y devolución desde la página de inicio."),
                             L("Добавьте в футер ссылки на страницы доставки и возврата (лучше с разметкой MerchantReturnPolicy/OfferShippingDetails).",
-                              "Add footer links to shipping and returns pages (ideally with MerchantReturnPolicy/OfferShippingDetails markup).")))
+                              "Add footer links to shipping and returns pages (ideally with MerchantReturnPolicy/OfferShippingDetails markup).",
+                              "Agrega en el footer enlaces a las páginas de envíos y devoluciones (idealmente con marcado MerchantReturnPolicy/OfferShippingDetails).")))
 
     score_map = {"pass": 1, "warn": 0.5, "fail": 0}
     total = sum(c["weight"] for c in checks)

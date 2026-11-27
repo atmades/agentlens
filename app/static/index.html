@@ -10,7 +10,7 @@
 .wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}
 .logo{font-weight:800;letter-spacing:-.02em;font-size:20px}.logo span{color:var(--acc)}.logo .by{font-weight:500;font-size:14px;color:var(--mute);margin-left:10px;letter-spacing:0;text-decoration:none}.logo .by:hover{color:var(--ink)}
-header a{color:var(--mute);font-size:14px}.lang{background:none;color:var(--ink);border:1px solid var(--line);padding:4px 10px;font-size:13px;border-radius:8px;margin-right:10px}
+header a{color:var(--mute);font-size:14px}.langs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-right:10px;vertical-align:middle}.langs button{background:none;color:var(--mute);padding:4px 9px;font-size:12px;border-radius:0}.langs button.on{background:var(--ink);color:#fff}
 h1{font:700 clamp(32px,5vw,52px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.02em;margin:0 0 16px;max-width:760px}
 .lead{color:var(--mute);font-size:18px;max-width:640px;margin:0 0 28px}
 form{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;max-width:640px}
@@ -45,7 +45,7 @@ footer{margin-top:64px;color:var(--mute);font-size:13px}
 </style>
 </head>
 <body><div class="wrap">
-<header><div class="logo">Agent<span>Lens</span><a class="by" href="https://maxim-nikitin.com" target="_blank">by Maxim Nikitin</a></div><nav><button class="lang" id="lg"></button> <a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></nav></header>
+<header><div class="logo">Agent<span>Lens</span><a class="by" href="https://maxim-nikitin.com" target="_blank">by Maxim Nikitin</a></div><nav><span class="langs" id="lg"><button data-l="en">EN</button><button data-l="es">ES</button><button data-l="ru">RU</button></span> <a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></nav></header>
 <h1 data-i="h1"></h1>
 <p class="lead" data-i="lead"></p>
 <form id="f"><input id="u" required><button id="b" data-i="btn"></button></form>
@@ -73,15 +73,23 @@ const I={
   of:"of 100",ready:"AI-agent readiness. Site response:",ms:"ms",share:"Report link:",fixes:"Fix these first",
   agentH:"How an AI assistant will answer a shopper",bots:"AI bot access",all:"All checks",allowed:"allowed",closed:"blocked",
   st:{pass:"Pass",warn:"Warning",fail:"Fail"},see:"I see",for:"for",noprice:"but I can't see the price",avail:"availability",noavail:"availability unknown",
-  noprod:"I couldn't find any product with machine-readable data — I can't recommend this store.",err:"Error"}};
+  noprod:"I couldn't find any product with machine-readable data — I can't recommend this store.",err:"Error"},
+ es:{title:"AgentLens — cómo ven tu tienda los agentes de IA",h1:"Tus clientes ya le preguntan a la IA dónde comprar. ¿Ve tu tienda?",
+  lead:"Un chequeo de ~10 segundos: ¿dejas entrar a los bots de ChatGPT, Claude, Perplexity y Gemini?, ¿pueden leer el precio y el stock de tus productos? — y qué arreglar primero.",
+  ph:"mitienda.com o un enlace de Tiendanube / Shopify",btn:"Analizar",ex:"Prueba:",loading:"Analizando robots.txt, sitemap, la página de inicio y una página de producto…",
+  recent:"Análisis recientes",empty:"todavía nada",footer:"Prototipo. Solo revisa páginas públicas, como lo hace un crawler de IA (sin ejecutar JavaScript).",
+  of:"de 100",ready:"Preparación para agentes de IA. Respuesta del sitio:",ms:"ms",share:"Enlace al informe:",fixes:"Arregla esto primero",
+  agentH:"Cómo le responderá un asistente de IA a un comprador",bots:"Acceso de bots de IA",all:"Todos los chequeos",allowed:"permitido",closed:"bloqueado",
+  st:{pass:"OK",warn:"Atención",fail:"Problema"},see:"Veo",for:"por",noprice:"pero no veo el precio",avail:"disponibilidad",noavail:"disponibilidad desconocida",
+  noprod:"No encontré ningún producto con datos legibles por máquina — no puedo recomendar esta tienda.",err:"Error"},};
 let lang="en",last=null;
-try{lang=localStorage.getItem("lang")||(navigator.language.startsWith("ru")?"ru":"en")}catch{}
+try{const nl=navigator.language.slice(0,2);lang=localStorage.getItem("lang")||(I[nl]?nl:"en")}catch{}
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const t=v=>v&&typeof v==="object"?(v[lang]??v.en):v;  // bilingual field -> current language
 function applyLang(){const d=I[lang];document.documentElement.lang=lang;document.title=d.title;
-  document.querySelectorAll("[data-i]").forEach(el=>el.textContent=d[el.dataset.i]);$("u").placeholder=d.ph;$("lg").textContent=lang==="ru"?"EN":"RU";
+  document.querySelectorAll("[data-i]").forEach(el=>el.textContent=d[el.dataset.i]);$("u").placeholder=d.ph;document.querySelectorAll("[data-l]").forEach(b=>b.classList.toggle("on",b.dataset.l===lang));
   if(last)render(last);recent()}
-$("lg").onclick=()=>{lang=lang==="ru"?"en":"ru";try{localStorage.setItem("lang",lang)}catch{};applyLang()};
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{lang=b.dataset.l;try{localStorage.setItem("lang",lang)}catch{};applyLang()});
 function render(r){
   last=r;const d=I[lang],c=r.score>=85?"var(--ok)":r.score>=50?"var(--warn)":"var(--bad)",link=location.origin+"/r/"+r.id,p=r.product;
   const agent=r.agent_answer?esc(t(r.agent_answer)):p?`${d.see} <b>${esc(p.name)}</b>${p.price?` ${d.for} <b>${esc(p.price)} ${esc(p.currency||"")}</b>`:`, <b>${d.noprice}</b>`}${p.availability?`, ${d.avail}: <b>${esc(p.availability)}</b>`:`, <b>${d.noavail}</b>`}.`:d.noprod;
