@@ -31,27 +31,29 @@ def rate_limit(ip: str, limit=10, window=60):
     now = time.time()
     _hits[ip] = [t for t in _hits[ip] if now - t < window]
     if len(_hits[ip]) >= limit:
-        raise HTTPException(429, "Слишком много запросов, подождите минуту")
+        raise HTTPException(429, {"ru": "Слишком много запросов, подождите минуту", "en": "Too many requests, please wait a minute"})
     _hits[ip].append(now)
 
 
-async def llm_answer(report: dict) -> str | None:
+async def llm_answer(report: dict) -> dict | None:
     """Опционально: как ИИ-ассистент ответит покупателю по данным, которые он видит. Любой OpenAI-совместимый API."""
     key = os.getenv("LLM_API_KEY")
     if not key:
         return None
     seen = {"store": report["url"], "product": report["product"],
-            "problems": [c["title"] + ": " + c["detail"] for c in report["checks"] if c["status"] != "pass"]}
-    prompt = ("Ты — ИИ-шопинг-ассистент. Покупатель спрашивает: «Стоит ли купить здесь этот товар, сколько стоит и есть ли в наличии?». "
-              "Отвечай ТОЛЬКО по данным ниже, которые ты смог извлечь с сайта; если данных нет — честно скажи, чего не хватает. "
-              "3–4 предложения, по-русски.\n" + json.dumps(seen, ensure_ascii=False)[:3000])
+            "problems": [c["title"]["en"] + ": " + c["detail"]["en"] for c in report["checks"] if c["status"] != "pass"]}
+    prompt = ("You are an AI shopping assistant. A shopper asks: 'Should I buy this product here, how much is it and is it in stock?'. "
+              "Answer ONLY from the data below that you could extract from the site; if data is missing, say honestly what is missing. "
+              "3-4 sentences. Return JSON {\"en\": \"answer in English\", \"ru\": \"the same answer in Russian\"} and nothing else.\n"
+              + json.dumps(seen, ensure_ascii=False)[:3000])
     try:
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions",
                              headers={"Authorization": f"Bearer {key}"},
-                             json={"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "max_tokens": 250, "temperature": 0.2,
+                             json={"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "max_tokens": 500, "temperature": 0.2, "response_format": {"type": "json_object"},
                                    "messages": [{"role": "user", "content": prompt}]})
-            return r.json()["choices"][0]["message"]["content"].strip()
+            ans = json.loads(r.json()["choices"][0]["message"]["content"])
+            return {"ru": ans["ru"], "en": ans["en"]}
     except Exception:
         return None
 
@@ -62,7 +64,7 @@ async def create_audit(body: AuditIn, request: Request):
     try:
         report = await run_audit(body.url)
     except AuditError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.msg)
     report["agent_answer"] = await llm_answer(report)
     rid = uuid.uuid4().hex[:10]
     report["id"] = rid

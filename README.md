@@ -22,7 +22,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 ## How to use
 1. Enter a store address, e.g. `allbirds.com`.
 2. Get a 0–100 score, a prioritized "fix this first" list, the status of each AI bot, and details for every check.
-3. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
+3. Switch EN / RU in the top-right corner. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
 
 ## How it works
 
@@ -86,7 +86,6 @@ On the free plan the disk is ephemeral: report history resets on restart.
 - Only one product page is checked, not the whole catalog.
 - No real run of shopper questions through ChatGPT/Claude/Perplexity ("are you mentioned in answers?") — the next step.
 - No monitoring over time or alerts when something breaks.
-- The interface is in Russian for now.
 
 ## Built with AI
 This prototype was built with Claude (Opus 5.5) in agentic mode.
