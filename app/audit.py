@@ -10,6 +10,8 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from bs4 import BeautifulSoup
 
+from .fixprompt import detect_platform
+
 AI_BOTS = {
     "GPTBot": ("OpenAI (обучение)", "OpenAI (training)", "OpenAI (entrenamiento)"),
     "OAI-SearchBot": ("ChatGPT Search", "ChatGPT Search", "ChatGPT Search"),
@@ -160,7 +162,7 @@ def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
     brand = p.get("brand")
     summary = {"name": p.get("name"), "brand": brand.get("name") if isinstance(brand, dict) else brand, "sku": p.get("sku"),
                "price": offers.get("price"), "currency": offers.get("priceCurrency"),
-               "availability": str(offers.get("availability", "")).split("/")[-1] or None, "url": url}
+               "availability": str(offers.get("availability", "")).split("/")[-1] or None, "url": url, "missing": missing}
     return res, summary
 
 
@@ -182,6 +184,7 @@ async def run_audit(raw_url: str) -> dict:
             raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})", f"El sitio no respondió ({code})")
         load_ms = int((time.monotonic() - t0) * 1000)
         checks = []
+        facts = {"platform": detect_platform(home.text, home.headers)}  # raw findings for the fix prompt
 
         # 1. robots.txt for AI bots
         robots_txt = robots.text if robots is not None and robots.status_code == 200 else ""
@@ -190,6 +193,7 @@ async def run_audit(raw_url: str) -> dict:
         blocked = [b for b, v in bots.items() if not v["allowed"]]
         sb = [b for b in blocked if b in SEARCH_BOTS]
         bl, sbl = ", ".join(blocked), ", ".join(sb)
+        facts.update(blocked=blocked, search_blocked=sb)
         checks.append(check("robots", L("Доступ ИИ-ботов (robots.txt)", "AI bot access (robots.txt)", "Acceso de bots de IA (robots.txt)"), not sb, 20,
                             L("Все поисковые/агентные боты допущены." if not blocked else f"Заблокированы: {bl}.",
                               "All search/agent bots are allowed." if not blocked else f"Blocked: {bl}.",
@@ -238,6 +242,7 @@ async def run_audit(raw_url: str) -> dict:
         for s in textsoup(["script", "style", "noscript", "template"]):
             s.decompose()
         text_len = len(textsoup.get_text(" ", strip=True))
+        facts["text_len"] = text_len
         walled = home.status_code in (401, 403, 429, 503) or (text_len < 300 and bool(BOT_WALL.search(home.text)))
         checks.append(check("bot_wall", L("Антибот-защита пропускает агентов", "Anti-bot protection lets agents in", "La protección anti-bots deja pasar a los agentes"), not walled, 20,
                             L("Главная отдаётся обычному боту без капчи." if not walled else "Сайт показывает боту капчу/заглушку вместо страницы — ИИ-агенты увидят то же самое.",
@@ -259,7 +264,12 @@ async def run_audit(raw_url: str) -> dict:
         desc = soup.find("meta", attrs={"name": "description"})
         og = soup.find("meta", property="og:title")
         lang = soup.html.get("lang") if soup.html else None
+        site_name = soup.find("meta", property="og:site_name")
+        og_img = soup.find("meta", property="og:image")
+        facts.update(site_name=(site_name.get("content") if site_name else None) or title.split("|")[0].split("–")[0].strip() or None,
+                     description=desc.get("content") if desc else None, og_image=og_img.get("content") if og_img else None)
         miss = ", ".join(n for n, v in (("title", title), ("meta description", desc and desc.get("content")), ("og:title", og), ("lang", lang)) if not v)
+        facts["meta_missing"] = [m for m in miss.split(", ") if m]
         checks.append(check("meta", L("Мета-данные главной", "Home page meta data", "Metadatos de la página de inicio"), not miss, 10,
                             L("title, description, Open Graph и lang на месте." if not miss else f"Не хватает: {miss}.",
                               "title, description, Open Graph and lang are present." if not miss else f"Missing: {miss}.",
@@ -285,7 +295,9 @@ async def run_audit(raw_url: str) -> dict:
             if pr is None or pr.status_code != 200:
                 continue
             pc, product = audit_product(BeautifulSoup(pr.text, "html.parser"), prod_url)
+            facts["product_url"] = prod_url
             if product:
+                facts["product_missing"] = product["missing"]
                 break
         checks += pc or [check("product_schema", T_PRODUCT, False, 20,
                                L("Не нашли доступной карточки товара по sitemap и ссылкам главной.",
@@ -296,8 +308,11 @@ async def run_audit(raw_url: str) -> dict:
                                  "Haz que las páginas de producto sean accesibles con enlaces directos y agrégalas al sitemap."), "warn")]
 
         # 8. Shipping / returns policies — agents answer these questions
-        policy = re.search(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)",
-                           " ".join(a.get("href", "") + " " + a.get_text() for a in soup.find_all("a")), re.I)
+        pol_re = re.compile(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)", re.I)
+        pol_links = [(a.get_text(" ", strip=True)[:40] or a["href"], urljoin(base, a["href"])) for a in soup.find_all("a", href=True)
+                     if pol_re.search(a["href"] + " " + a.get_text())]
+        facts["policy_links"] = list(dict.fromkeys(pol_links))[:4]
+        policy = bool(pol_links)
         checks.append(check("policies", L("Ссылки на доставку и возврат", "Shipping and returns links", "Enlaces a envíos y devoluciones"), bool(policy), 10,
                             L("Есть ссылки на условия доставки/возврата." if policy else "Агент не находит условия доставки и возврата с главной.",
                               "Shipping/returns links found." if policy else "Agents can't find shipping and returns terms from the home page.",
@@ -311,7 +326,7 @@ async def run_audit(raw_url: str) -> dict:
     score = round(100 * sum(c["weight"] * score_map[c["status"]] for c in checks) / total)
     fixes = sorted([c for c in checks if c["fix"]], key=lambda c: (c["status"] != "fail", -c["weight"]))
     return {"url": base, "score": score, "grade": grade(score), "load_ms": load_ms, "checks": checks,
-            "bots": bots, "product": product, "top_fixes": [{"title": c["title"], "fix": c["fix"]} for c in fixes[:5]]}
+            "bots": bots, "product": product, "facts": facts, "top_fixes": [{"title": c["title"], "fix": c["fix"]} for c in fixes[:5]]}
 
 
 def grade(score: int) -> str:

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from . import db
+from . import fixprompt
 from .audit import AuditError, run_audit
 
 ROOT = Path(__file__).parent
@@ -67,6 +68,8 @@ async def create_audit(body: AuditIn, request: Request):
     report["agent_answer"] = await llm_answer(report)
     rid = uuid.uuid4().hex[:10]
     report["id"] = rid
+    base = os.getenv("PUBLIC_URL", str(request.base_url).rstrip("/").replace("http://", "https://"))
+    report["fix_prompt"] = fixprompt.build(report, f"{base}/r/{rid}")
     db.save_report(rid, report)
     return report
 

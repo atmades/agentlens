@@ -14,7 +14,7 @@ The problem: store owners don't know **what the agent actually sees**. Common fa
 - the catalog is rendered with JavaScript, but AI crawlers don't run JS — they see an empty page;
 - product pages have no machine-readable price or availability — the agent can't say "costs 25,000 ARS, in stock" and recommends a competitor.
 
-**AgentLens** checks a store through the eyes of an AI agent in ~10 seconds and tells you what to fix first.
+**AgentLens** checks a store through the eyes of an AI agent in ~10 seconds, tells you what to fix first — and hands you a ready-made task for your developer's AI coding agent (Claude Code, Cursor, Codex).
 
 ## Who it's for
 Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom sites), SEO/GEO agencies.
@@ -22,7 +22,8 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 ## How to use
 1. Enter a store address, e.g. `allbirds.com`.
 2. Get a 0–100 score, a prioritized "fix this first" list, the status of each AI bot, and details for every check.
-3. Switch EN / ES / RU in the top-right corner. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
+3. Click **Copy prompt** to get a task for your developer's AI coding agent: platform-specific places to change (Shopify, Tiendanube, WooCommerce, Wix, custom), code drafts (robots.txt rules, Organization JSON-LD, llms.txt) and a "done when" check for every fix.
+4. Switch EN / ES / RU in the top-right corner. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
 
 ## How it works
 
@@ -62,6 +63,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 
 ```
 app/
+  fixprompt.py       report → task for an AI coding agent (platform detection, templates, code drafts)
   db.py              storage: Postgres when DATABASE_URL is set, otherwise SQLite
   main.py            API: POST /api/audit, GET /api/audit/{id}, GET /api/recent, /healthz; SQLite; rate limit; LLM
   audit.py           audit logic: fetching pages, checks, scoring
