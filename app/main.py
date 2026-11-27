@@ -1,4 +1,4 @@
-import json, os, sqlite3, time, uuid
+import json, os, time, uuid
 from collections import defaultdict
 from pathlib import Path
 
@@ -7,17 +7,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from . import db
 from .audit import AuditError, run_audit
 
 ROOT = Path(__file__).parent
-DB = os.getenv("DB_PATH", str(ROOT.parent / "agentlens.db"))
 app = FastAPI(title="AgentLens API", version="1.0")
 
 
-def db():
-    con = sqlite3.connect(DB)
-    con.execute("CREATE TABLE IF NOT EXISTS audits(id TEXT PRIMARY KEY, url TEXT, score INT, created REAL, report TEXT)")
-    return con
+@app.on_event("startup")
+def startup():
+    db.init()  # create the table if it does not exist yet
 
 
 class AuditIn(BaseModel):
@@ -68,25 +67,21 @@ async def create_audit(body: AuditIn, request: Request):
     report["agent_answer"] = await llm_answer(report)
     rid = uuid.uuid4().hex[:10]
     report["id"] = rid
-    with db() as con:
-        con.execute("INSERT INTO audits VALUES(?,?,?,?,?)", (rid, report["url"], report["score"], time.time(), json.dumps(report, ensure_ascii=False)))
+    db.save_report(rid, report)
     return report
 
 
 @app.get("/api/audit/{rid}")
 def get_audit(rid: str):
-    with db() as con:
-        row = con.execute("SELECT report FROM audits WHERE id=?", (rid,)).fetchone()
-    if not row:
-        raise HTTPException(404, "Отчёт не найден")
-    return json.loads(row[0])
+    report = db.get_report(rid)
+    if not report:
+        raise HTTPException(404, {"ru": "Отчёт не найден", "en": "Report not found", "es": "Informe no encontrado"})
+    return report
 
 
 @app.get("/api/recent")
 def recent():
-    with db() as con:
-        rows = con.execute("SELECT id,url,score,created FROM audits ORDER BY created DESC LIMIT 8").fetchall()
-    return [{"id": r[0], "url": r[1], "score": r[2], "created": r[3]} for r in rows]
+    return db.recent_reports()
 
 
 @app.get("/healthz")

@@ -62,6 +62,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 
 ```
 app/
+  db.py              storage: Postgres when DATABASE_URL is set, otherwise SQLite
   main.py            API: POST /api/audit, GET /api/audit/{id}, GET /api/recent, /healthz; SQLite; rate limit; LLM
   audit.py           audit logic: fetching pages, checks, scoring
   static/index.html  the whole frontend (HTML + CSS + vanilla JS, no build step)
@@ -76,11 +77,11 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload       # http://localhost:8000
 ```
 
-Environment variables (all optional): `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `DB_PATH`.
+Environment variables (all optional): `DATABASE_URL` (Postgres, e.g. Neon — without it a local SQLite file is used), `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `DB_PATH`.
 
 ## Deploy
 Render → New → Blueprint → this repository → Apply (config in `render.yaml`).
-On the free plan the disk is ephemeral: report history resets on restart.
+Reports are stored in a free Neon Postgres database (`DATABASE_URL`), so shared links survive restarts and deploys.
 
 ## Prototype limitations and next steps
 - Only one product page is checked, not the whole catalog.
