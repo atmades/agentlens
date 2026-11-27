@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentLens — как ИИ-агенты видят ваш магазин</title>
+<meta name="description" content="Бесплатный аудит интернет-магазина: видят ли ChatGPT, Claude, Perplexity и Gemini ваши товары, цены и наличие.">
+<style>
+:root{--bg:#f6f4ef;--ink:#16181d;--mute:#6b6f78;--line:#e2ded4;--card:#fff;--ok:#1f8a5b;--warn:#c98a0b;--bad:#c2412d;--acc:#3b3bd6}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}
+.logo{font-weight:800;letter-spacing:-.02em;font-size:20px}.logo span{color:var(--acc)}
+header a{color:var(--mute);font-size:14px}
+h1{font:700 clamp(32px,5vw,52px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.02em;margin:0 0 16px;max-width:760px}
+.lead{color:var(--mute);font-size:18px;max-width:640px;margin:0 0 28px}
+form{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;max-width:640px}
+input{flex:1;border:0;font-size:17px;padding:12px;background:transparent;outline:none;min-width:0}
+button{border:0;background:var(--ink);color:#fff;font-size:16px;font-weight:600;padding:12px 22px;border-radius:10px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.examples{font-size:14px;color:var(--mute);margin-top:10px}.examples a{color:var(--acc);cursor:pointer;margin-right:10px}
+.err{color:var(--bad);margin-top:12px}
+#report{margin-top:48px;display:none}
+.top{display:grid;grid-template-columns:180px 1fr;gap:28px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px}
+.dial{width:160px;height:160px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#eee 0)}
+.dial div{width:126px;height:126px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.dial b{font-size:44px;line-height:1}.dial small{color:var(--mute)}
+.top h2{margin:0 0 6px;font-size:22px;word-break:break-all}.top p{margin:0;color:var(--mute)}
+.share{margin-top:12px;font-size:14px}.share a{color:var(--acc)}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:36px 0 12px}
+.bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.bot{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.bot small{color:var(--mute);display:block}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;align-self:center;white-space:nowrap}
+.pass{background:#e3f3ea;color:var(--ok)}.warn{background:#fbf0d6;color:var(--warn)}.fail{background:#f8e1dc;color:var(--bad)}
+.check{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:8px}
+.check .h{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.check p{margin:6px 0 0;color:var(--mute);font-size:15px}.check .fix{color:var(--ink)}.check .fix:before{content:"→ ";color:var(--acc)}
+.agent{background:var(--ink);color:#e9e9ef;border-radius:14px;padding:18px 20px;font-size:15px}
+.agent b{color:#fff}
+ol.fixes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 16px 36px;margin:0}ol.fixes li{margin:6px 0}
+.recent a{display:inline-block;margin:0 8px 8px 0;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px;color:var(--ink);text-decoration:none}
+.loader{margin-top:20px;color:var(--mute);display:none}
+footer{margin-top:64px;color:var(--mute);font-size:13px}
+@media(max-width:600px){.top{grid-template-columns:1fr;justify-items:center;text-align:center}form{flex-direction:column}}
+</style>
+</head>
+<body><div class="wrap">
+<header><div class="logo">Agent<span>Lens</span></div><a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></header>
+<h1>Покупатели уже спрашивают ИИ, где купить. Видит ли он ваш магазин?</h1>
+<p class="lead">Проверим за ~10 секунд: пускаете ли вы ботов ChatGPT, Claude, Perplexity и Gemini, понимают ли они цену и наличие товара — и что исправить в первую очередь.</p>
+<form id="f"><input id="u" placeholder="mystore.com или ссылка на Tiendanube / Shopify" required><button id="b">Проверить</button></form>
+<div class="examples">Примеры: <a data-u="allbirds.com">allbirds.com</a><a data-u="gymshark.com">gymshark.com</a><a data-u="www.tiendanube.com">tiendanube.com</a></div>
+<div class="loader" id="ld">Сканируем robots.txt, sitemap, главную и карточку товара…</div>
+<div class="err" id="e"></div>
+<section id="report"></section>
+<h3>Недавние проверки</h3><div class="recent" id="rc"></div>
+<footer>Прототип. Проверяет только публичные страницы, как это делает ИИ-краулер (без выполнения JavaScript).</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const L={pass:"OK",warn:"Внимание",fail:"Проблема"};
+function render(r){
+  const c=r.score>=85?"var(--ok)":r.score>=50?"var(--warn)":"var(--bad)", link=location.origin+"/r/"+r.id;
+  const p=r.product;
+  $("report").innerHTML=`
+  <div class="top"><div class="dial" style="--p:${r.score};--c:${c}"><div><span><b>${r.score}</b><br><small>из 100 · ${r.grade}</small></span></div></div>
+  <div><h2>${esc(r.url)}</h2><p>Готовность к ИИ-агентам. Ответ сайта: ${r.load_ms} мс.</p>
+  <div class="share">Ссылка на отчёт: <a href="${link}">${link}</a></div></div></div>
+  ${r.top_fixes.length?`<h3>Что исправить в первую очередь</h3><ol class="fixes">${r.top_fixes.map(f=>`<li><b>${esc(f.title)}.</b> ${esc(f.fix)}</li>`).join("")}</ol>`:""}
+  <h3>Как ИИ-ассистент ответит покупателю</h3>
+  <div class="agent">${r.agent_answer?esc(r.agent_answer):p?`Вижу товар <b>${esc(p.name)}</b>${p.price?` за <b>${esc(p.price)} ${esc(p.currency||"")}</b>`:", но <b>цену не вижу</b>"}${p.availability?`, наличие: <b>${esc(p.availability)}</b>`:", <b>наличие неизвестно</b>"}.`:"Не нашёл ни одного товара с машиночитаемыми данными — порекомендовать магазин не смогу."}</div>
+  <h3>Доступ ИИ-ботов</h3><div class="bots">${Object.entries(r.bots).map(([k,v])=>`<div class="bot"><span>${k}<small>${esc(v.label)}</small></span><span class="pill ${v.allowed?"pass":"fail"}">${v.allowed?"допущен":"закрыт"}</span></div>`).join("")}</div>
+  <h3>Все проверки</h3>${r.checks.map(x=>`<div class="check"><div class="h"><span>${esc(x.title)}</span><span class="pill ${x.status}">${L[x.status]}</span></div><p>${esc(x.detail)}</p>${x.fix?`<p class="fix">${esc(x.fix)}</p>`:""}</div>`).join("")}`;
+  $("report").style.display="block";
+}
+async function recent(){const r=await fetch("/api/recent").then(r=>r.json()).catch(()=>[]);$("rc").innerHTML=r.map(x=>`<a href="/r/${x.id}">${esc(x.url.replace(/^https?:\/\//,""))} · ${x.score}</a>`).join("")||"<small>пока пусто</small>"}
+async function audit(url){
+  $("e").textContent="";$("b").disabled=true;$("ld").style.display="block";
+  try{const r=await fetch("/api/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.detail||"Ошибка");
+    history.pushState(null,"","/r/"+j.id); render(j); recent(); $("report").scrollIntoView({behavior:"smooth"});
+  }catch(err){$("e").textContent=err.message}finally{$("b").disabled=false;$("ld").style.display="none"}
+}
+$("f").onsubmit=e=>{e.preventDefault();audit($("u").value)};
+document.querySelectorAll("[data-u]").forEach(a=>a.onclick=()=>{$("u").value=a.dataset.u;audit(a.dataset.u)});
+const m=location.pathname.match(/^\/r\/(\w+)/); if(m) fetch("/api/audit/"+m[1]).then(r=>r.ok?r.json():null).then(j=>j&&render(j));
+recent();
+</script>
+</body></html>
