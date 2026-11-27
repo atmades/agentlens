@@ -86,7 +86,7 @@ def recent():
 
 @app.get("/healthz")
 def health():
-    return {"ok": True}
+    return {"ok": True, "storage": "postgres" if db.USE_PG else "sqlite"}
 
 
 @app.get("/")
