@@ -105,7 +105,12 @@ def product_from_links(soup: BeautifulSoup, base: str) -> list[str]:
 
 
 def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
-    prods = [i for i in jsonld_items(soup) if has_type(i, "Product")]
+    items = jsonld_items(soup)
+    prods = [i for i in items if has_type(i, "Product")]
+    for g in (i for i in items if has_type(i, "ProductGroup")):  # Shopify: товар = ProductGroup + варианты
+        v = g.get("hasVariant") or [{}]
+        v = v[0] if isinstance(v, list) else v
+        prods.insert(0, {**v, **{k: val for k, val in g.items() if val and k != "hasVariant"}, "offers": v.get("offers") or g.get("offers")})
     if not prods:
         return [check("product_schema", "Разметка Product (schema.org)", False, 20,
                       f"На странице товара {url} нет JSON-LD Product — агент не поймёт цену и наличие.",
