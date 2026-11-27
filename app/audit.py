@@ -18,7 +18,9 @@ AI_BOTS = {
     "Applebot-Extended": "Apple Intelligence",
     "CCBot": "Common Crawl",
 }
-PRODUCT_HINTS = re.compile(r"/(products?|productos?|produto|p|item|shop)/[^/?#]+", re.I)
+PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
+SKIP_PRODUCT = re.compile(r"gift|regalo|card", re.I)
+BOT_WALL = re.compile(r"captcha|just a moment|cf-chl|access denied|attention required|are you a robot|px-captcha|enable javascript and cookies", re.I)
 UA = "AgentLensAudit/1.0 (+https://github.com/atmades/agentlens)"
 ALLOW_PRIVATE = os.getenv("ALLOW_PRIVATE") == "1"
 
@@ -88,19 +90,18 @@ async def fetch(client, url):
         return None
 
 
-def product_from_sitemap(xml: str, base: str) -> str | None:
-    for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml):
-        if PRODUCT_HINTS.search(urlparse(loc).path) and urlparse(loc).netloc == urlparse(base).netloc:
-            return loc
-    return None
+def is_product(u: str, base: str) -> bool:
+    p = urlparse(u)
+    return p.netloc == urlparse(base).netloc and bool(PRODUCT_HINTS.search(p.path)) and not SKIP_PRODUCT.search(p.path)
 
 
-def product_from_links(soup: BeautifulSoup, base: str) -> str | None:
-    for a in soup.find_all("a", href=True):
-        u = urljoin(base, a["href"])
-        if urlparse(u).netloc == urlparse(base).netloc and PRODUCT_HINTS.search(urlparse(u).path):
-            return u
-    return None
+def product_from_sitemap(xml: str, base: str) -> list[str]:
+    return [loc for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml) if is_product(loc, base)][:3]
+
+
+def product_from_links(soup: BeautifulSoup, base: str) -> list[str]:
+    urls = dict.fromkeys(urljoin(base, a["href"]).split("?")[0] for a in soup.find_all("a", href=True))
+    return [u for u in urls if is_product(u, base)][:3]
 
 
 def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
@@ -150,7 +151,7 @@ async def run_audit(raw_url: str) -> dict:
         home, robots, llms, sitemap = await asyncio.gather(
             fetch(client, base + "/"), fetch(client, base + "/robots.txt"),
             fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"))
-        if home is None or home.status_code >= 400:
+        if home is None or (home.status_code >= 400 and home.status_code not in (401, 403, 429, 503)):
             raise AuditError(f"Сайт не открылся ({home.status_code if home else 'нет ответа'})")
         load_ms = int((time.monotonic() - t0) * 1000)
         checks = []
@@ -199,6 +200,10 @@ async def run_audit(raw_url: str) -> dict:
         for s in textsoup(["script", "style", "noscript", "template"]):
             s.decompose()
         text_len = len(textsoup.get_text(" ", strip=True))
+        walled = home.status_code in (401, 403, 429, 503) or (text_len < 300 and bool(BOT_WALL.search(home.text)))
+        checks.append(check("bot_wall", "Антибот-защита пропускает агентов", not walled, 20,
+                            "Главная отдаётся обычному боту без капчи." if not walled else "Сайт показывает боту капчу/заглушку вместо страницы — ИИ-агенты увидят то же самое.",
+                            "Добавьте в исключения WAF/Cloudflare верифицированных ИИ-ботов (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot)."))
         checks.append(check("ssr", "Контент виден без JavaScript", text_len > 500, 15,
                             f"В HTML без выполнения JS ~{text_len} символов текста.",
                             "Большинство ИИ-краулеров не исполняют JS. Включите серверный рендеринг (SSR) или пререндер каталога.",
@@ -222,18 +227,21 @@ async def run_audit(raw_url: str) -> dict:
                             "Добавьте JSON-LD Organization (name, logo, url, sameAs: соцсети) и WebSite с SearchAction."))
 
         # 7. Страница товара
-        prod_url = (product_from_sitemap(sm_text, base) if sm_text else None) or product_from_links(soup, base)
-        product = None
-        if prod_url:
+        # пробуем до 3 карточек: берём первую, где есть разметка Product
+        candidates = list(dict.fromkeys((product_from_sitemap(sm_text, base) if sm_text else []) + product_from_links(soup, base)))[:3]
+        product, pc = None, None
+        for prod_url in candidates:
             pr = await fetch(client, prod_url)
-            if pr is not None and pr.status_code == 200:
-                pc, product = audit_product(BeautifulSoup(pr.text, "html.parser"), prod_url)
-                checks += pc
-            else:
-                checks.append(check("product_schema", "Разметка Product (schema.org)", False, 20, f"Страница товара {prod_url} не открылась.", "Проверьте доступность карточек товара.", "warn"))
+            if pr is None or pr.status_code != 200:
+                continue
+            pc, product = audit_product(BeautifulSoup(pr.text, "html.parser"), prod_url)
+            if product:
+                break
+        if pc:
+            checks += pc
         else:
             checks.append(check("product_schema", "Разметка Product (schema.org)", False, 20,
-                                "Не нашли ни одной карточки товара по sitemap и ссылкам главной.",
+                                "Не нашли доступной карточки товара по sitemap и ссылкам главной.",
                                 "Сделайте карточки товаров доступными по прямым ссылкам и добавьте их в sitemap.", "warn"))
 
         # 8. Политики (доставка / возврат) — агенты отвечают на эти вопросы

@@ -1,54 +1,94 @@
-# AgentLens — видят ли ИИ-агенты ваш магазин?
+# AgentLens — can AI agents see your online store?
 
-Покупатели всё чаще спрашивают ChatGPT, Claude и Perplexity «где купить X», а трафик от ИИ-агентов в магазины растёт в разы.
-Но большинство магазинов не знают, что агент видит на их сайте: часто боты заблокированы в robots.txt, каталог рендерится только JS,
-а в разметке товара нет цены и наличия — и агент просто не может порекомендовать товар.
+**Live demo:** https://agentlens-f2ow.onrender.com
+*(free hosting sleeps when idle — the first load can take up to a minute)*
 
-**AgentLens** за ~10 секунд проверяет магазин (Shopify, Tiendanube, любой сайт) и выдаёт скор, отчёт со ссылкой и приоритетный список исправлений.
+## Why
 
-**Демо:** https://agentlens.onrender.com  *(free-план Render засыпает при простое — первый запуск ~50 с)*
+Shoppers increasingly skip Google and ask ChatGPT, Claude, Perplexity or Gemini: *"where can I buy good running shoes under $100?"*.
+The AI assistant visits store websites itself, reads them and recommends a specific product. Traffic from AI agents to online stores grew several-fold in 2025–2026.
 
-## Что проверяется
+The problem: store owners don't know **what the agent actually sees**. Common failures:
+- ChatGPT or Claude bots are blocked in `robots.txt` — the store never shows up in answers;
+- anti-bot protection (Cloudflare etc.) serves the agent a CAPTCHA instead of the page;
+- the catalog is rendered with JavaScript, but AI crawlers don't run JS — they see an empty page;
+- product pages have no machine-readable price or availability — the agent can't say "costs 25,000 ARS, in stock" and recommends a competitor.
 
-| Проверка | Вес | Зачем |
+**AgentLens** checks a store through the eyes of an AI agent in ~10 seconds and tells you what to fix first.
+
+## Who it's for
+Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom sites), SEO/GEO agencies.
+
+## How to use
+1. Enter a store address, e.g. `allbirds.com`.
+2. Get a 0–100 score, a prioritized "fix this first" list, the status of each AI bot, and details for every check.
+3. The report is saved at a shareable link like `/r/abc123` — send it to your developer.
+
+## How it works
+
+```
+ User's browser                             Server (FastAPI, Python)                     Store website
+┌──────────────────┐   POST /api/audit   ┌──────────────────────────────┐   GET (as a bot)  ┌───────────────┐
+│ index.html       │ ──────────────────► │ main.py   — API, limits, DB  │ ────────────────► │ /robots.txt   │
+│ form + report    │ ◄────────────────── │ audit.py  — checks & score   │ ◄──────────────── │ /llms.txt     │
+└──────────────────┘    JSON report      │ SQLite    — report history   │                   │ /sitemap.xml  │
+                                         │ LLM (opt.) — "agent" answer  │                   │ home page     │
+                                         └──────────────────────────────┘                   │ product pages │
+                                                                                            └───────────────┘
+```
+
+1. **Fetch.** The server downloads `robots.txt`, `llms.txt`, `sitemap.xml` and the home page in parallel — without executing JavaScript, exactly like an AI crawler.
+2. **Find a product.** From the sitemap and home-page links it takes up to 3 product pages and looks for schema.org `Product` markup.
+3. **Check.** Each check returns Pass / Warning / Fail and has a weight:
+
+| Check | Weight | Why it matters |
 |---|---|---|
-| Доступ ИИ-ботов в robots.txt (GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended и др.) | 20 | Заблокирован бот — магазина нет в ответах |
-| JSON-LD Product: name, image, brand, sku/gtin, price, currency, availability, rating | 20 | Без цены и наличия агент не рекомендует |
-| Контент виден без JavaScript | 15 | Большинство ИИ-краулеров не исполняют JS |
-| sitemap.xml | 10 | Агент находит карточки |
-| Мета-данные (title, description, og, lang) | 10 | |
-| JSON-LD Organization / WebSite | 10 | Связь сайта с брендом |
-| Ссылки на доставку и возврат | 10 | Частые вопросы покупателей к агенту |
-| llms.txt | 5 | Новый стандарт карты сайта для LLM |
+| AI bot access in robots.txt (10 bots: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended, Applebot-Extended, CCBot) | 20 | Blocked bot = store missing from answers |
+| Anti-bot protection doesn't serve a CAPTCHA | 20 | Otherwise the agent sees a placeholder |
+| Product markup: price, currency, availability, brand, sku/gtin, rating | 20 | No price/availability = no recommendation |
+| Content visible without JavaScript | 15 | AI crawlers don't run JS |
+| sitemap.xml | 10 | Agents can discover product pages |
+| Meta data (title, description, Open Graph, lang) | 10 | Basic understanding of the site |
+| Organization / WebSite markup | 10 | Links the site to the brand |
+| Shipping and returns links | 10 | Common shopper questions to the agent |
+| llms.txt | 5 | Emerging "sitemap for LLMs" standard |
 
-Плюс блок «Как ИИ-ассистент ответит покупателю» — по тем данным, которые реально удалось извлечь (с `LLM_API_KEY` — генерирует LLM, без ключа — шаблон).
+4. **Score.** `score = Σ(weight × points) / Σ(weight) × 100`, where Pass = 1, Warning = 0.5, Fail = 0. Grades: A ≥ 85, B ≥ 70, C ≥ 50, otherwise D.
+5. **"Agent" answer.** Based on the data actually extracted, the report shows what an AI assistant could tell a shopper. With `LLM_API_KEY` set, a real LLM writes it (any OpenAI-compatible API, free Groq by default); without a key, a template is used.
 
-## Архитектура
+**Security:** the server refuses to reach internal networks (SSRF protection, checked on every redirect) and limits each IP to 10 audits per minute.
+
+## Code structure
 
 ```
-Браузер (index.html, vanilla JS)
-   │  POST /api/audit {url}        GET /api/audit/{id}   GET /api/recent
-   ▼
-FastAPI ── httpx (async, параллельные запросы, защита от SSRF на каждом редиректе)
-   ├── audit.py  — краулинг + правила + скоринг
-   ├── LLM (опционально, любой OpenAI-совместимый API, по умолчанию Groq free)
-   └── SQLite   — история отчётов, шаринг по ссылке /r/{id}
+app/
+  main.py            API: POST /api/audit, GET /api/audit/{id}, GET /api/recent, /healthz; SQLite; rate limit; LLM
+  audit.py           audit logic: fetching pages, checks, scoring
+  static/index.html  the whole frontend (HTML + CSS + vanilla JS, no build step)
+tests/fixture/       a sample "store" for local testing
+render.yaml          Render deployment config
 ```
 
-## Запуск локально
+## Run locally
 
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload
-# http://localhost:8000
+uvicorn app.main:app --reload       # http://localhost:8000
 ```
 
-Переменные: `LLM_API_KEY`, `LLM_BASE_URL` (по умолчанию Groq), `LLM_MODEL`, `DB_PATH`.
+Environment variables (all optional): `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `DB_PATH`.
 
-## Деплой (Render, бесплатно)
-New → Blueprint → выбрать этот репозиторий → Apply. Конфиг в `render.yaml`.
-На free-плане диск временный: история отчётов сбрасывается при перезапуске (для прототипа ок).
+## Deploy
+Render → New → Blueprint → this repository → Apply (config in `render.yaml`).
+On the free plan the disk is ephemeral: report history resets on restart.
 
-## Разработка с ИИ
-- Первоначальный промпт и как экономились токены — [PROMPT.md](PROMPT.md)
-- Лог расхода токенов — [TOKENS.md](TOKENS.md)
+## Prototype limitations and next steps
+- Only one product page is checked, not the whole catalog.
+- No real run of shopper questions through ChatGPT/Claude/Perplexity ("are you mentioned in answers?") — the next step.
+- No monitoring over time or alerts when something breaks.
+- The interface is in Russian for now.
+
+## Built with AI
+This prototype was built with Claude (Opus 5.5) in agentic mode.
+- Initial prompt and how tokens were saved — [PROMPT.md](PROMPT.md)
+- Actual token usage log — [TOKENS.md](TOKENS.md)
