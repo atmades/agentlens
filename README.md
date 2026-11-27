@@ -77,6 +77,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload       # http://localhost:8000
 ```
 
+`GET /healthz` shows which storage is active (`postgres` or `sqlite`).
+
 Environment variables (all optional): `DATABASE_URL` (Postgres, e.g. Neon — without it a local SQLite file is used), `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `DB_PATH`.
 
 ## Deploy
