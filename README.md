@@ -1,6 +1,6 @@
 # AgentLens — can AI agents see your online store?
 
-**Live demo:** https://agentlens-f2ow.onrender.com
+**Live demo:** https://agentlens.maxim-nikitin.com
 *(free hosting sleeps when idle — the first load can take up to a minute)*
 
 ## Why
