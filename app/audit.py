@@ -200,9 +200,10 @@ async def run_audit(raw_url: str) -> dict:
 
     async with httpx.AsyncClient(timeout=12, follow_redirects=True, headers={"User-Agent": UA}, max_redirects=5,
                                  event_hooks={"request": [ssrf_hook]}) as client:
-        home, robots, llms, sitemap = await asyncio.gather(
+        home, robots, llms, sitemap, aasa, assetlinks = await asyncio.gather(
             fetch(client, base + "/"), fetch(client, base + "/robots.txt"),
-            fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"))
+            fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"),
+            fetch(client, base + "/.well-known/apple-app-site-association"), fetch(client, base + "/.well-known/assetlinks.json"))
         if home is None or (home.status_code >= 400 and home.status_code not in (401, 403, 429, 503)):
             code = home.status_code if home else "—"
             raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})", f"El sitio no respondió ({code})")
@@ -365,7 +366,39 @@ async def run_audit(raw_url: str) -> dict:
     score = round(100 * sum(c["weight"] * score_map[c["status"]] for c in checks) / total)
     fixes = sorted([c for c in checks if c["fix"]], key=lambda c: (c["status"] != "fail", -c["weight"]))
     return {"url": base, "score": score, "grade": grade(score), "load_ms": load_ms, "checks": checks,
-            "bots": bots, "product": product, "facts": facts, "top_fixes": [{"title": c["title"], "fix": c["fix"]} for c in fixes[:5]]}
+            "bots": bots, "product": product, "facts": facts, "mobile_app": detect_app(home.text, aasa, assetlinks), "top_fixes": [{"title": c["title"], "fix": c["fix"]} for c in fixes[:5]]}
+
+
+def _json(r):
+    if r is None or r.status_code != 200:
+        return None
+    try:
+        return json.loads(r.text)
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+
+def detect_app(html: str, aasa, assetlinks) -> dict:
+    """Does the store already have a mobile app? Signals: Smart App Banner, store badges/links, App Links meta,
+    and the .well-known files that iOS Universal Links / Android App Links require (the strongest signal)."""
+    h = html[:400_000]
+    ios = (re.search(r'name=["\']apple-itunes-app["\'][^>]*app-id=(\d+)', h, re.I) or re.search(r'app-id=(\d+)[^>]*name=["\']apple-itunes-app', h, re.I)
+           or re.search(r'(?:apps|itunes)\.apple\.com/[^"\'\s<>]*?/id(\d{6,})', h, re.I) or re.search(r'al:ios:app_store_id["\'][^>]*content=["\'](\d+)', h, re.I))
+    android = (re.search(r'play\.google\.com/store/apps/details\?id=([\w.]+)', h, re.I) or re.search(r'al:android:package["\'][^>]*content=["\']([\w.]+)', h, re.I))
+    rustore = re.search(r'rustore\.ru/catalog/app/([\w.]+)', h, re.I)
+    huawei = re.search(r'appgallery\.(?:huawei|cloud\.huawei)\.com/[^"\'\s<>]+', h, re.I)
+    via = [n for n, m in (("page", ios or android or rustore or huawei),) if m]
+    a = _json(aasa)
+    if isinstance(a, dict) and ("applinks" in a or "webcredentials" in a):
+        via.append("apple-app-site-association")
+    al = _json(assetlinks)
+    pkgs = [x.get("target", {}).get("package_name") for x in al if isinstance(x, dict)] if isinstance(al, list) else []
+    pkgs = [p for p in pkgs if p]
+    if pkgs:
+        via.append("assetlinks.json")
+    apps = {"ios": ios.group(1) if ios else None, "android": (android.group(1) if android else None) or (pkgs[0] if pkgs else None),
+            "rustore": rustore.group(1) if rustore else None, "huawei": bool(huawei)}
+    return {"has_app": bool(via), "via": via, **apps}
 
 
 def grade(score: int) -> str:
