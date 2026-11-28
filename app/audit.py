@@ -25,7 +25,7 @@ AI_BOTS = {
     "CCBot": ("Common Crawl", "Common Crawl", "Common Crawl"),
 }
 SEARCH_BOTS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot")
-PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
+PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/(catalog|katalog|shop|tienda|store)/[^/?#]+/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
 SKIP_PRODUCT = re.compile(r"gift|regalo|card", re.I)
 # service URLs that only look like products: AJAX fragments, APIs, carts, feeds
 SKIP_PATH = re.compile(r"/(ajax|api|wp-json|graphql|cart|checkout|account|login)(/|$)|\.(json|xml|js)$", re.I)
