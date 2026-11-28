@@ -121,6 +121,22 @@ def product_from_links(soup: BeautifulSoup, base: str) -> list[str]:
 T_PRODUCT = L("Разметка Product (schema.org)", "Product markup (schema.org)", "Marcado Product (schema.org)")
 
 
+def deep_links(soup: BeautifulSoup, base: str, limit: int = 6) -> list[str]:
+    """Fallback when product URLs don't follow known patterns: internal links at least 2 levels deep."""
+    urls = dict.fromkeys(urljoin(base, a["href"]).split("?")[0].split("#")[0] for a in soup.find_all("a", href=True))
+    out = []
+    for u in urls:
+        p = urlparse(u)
+        segs = [x for x in p.path.split("/") if x]
+        if p.netloc == urlparse(base).netloc and len(segs) >= 2 and not SKIP_PATH.search(p.path) and not SKIP_PRODUCT.search(p.path):
+            out.append(u)
+    return out[-limit:]  # product grids tend to sit below the menu links
+
+
+def looks_like_product(html: str) -> bool:
+    return bool(re.search(r'"@type"\s*:\s*"(Product|ProductGroup)"|property=["\']og:type["\']\s+content=["\']product', html, re.I))
+
+
 def audit_product(soup: BeautifulSoup, url: str) -> tuple[list, dict | None]:
     items = jsonld_items(soup)
     prods = [i for i in items if has_type(i, "Product")]
@@ -292,6 +308,10 @@ async def run_audit(raw_url: str) -> dict:
         # 7. Product page: try up to 3 candidates, take the first with Product markup
         candidates = list(dict.fromkeys((product_from_sitemap(sm_text, base) if sm_text else []) + product_from_links(soup, base)))[:3]
         product, pc = None, None
+        if not candidates:  # unknown URL scheme: open a few deep links in parallel, keep the ones that declare a product
+            deep = deep_links(soup, base)
+            pages = await asyncio.gather(*(fetch(client, u) for u in deep))
+            candidates = [u for u, r in zip(deep, pages) if r is not None and r.status_code == 200 and looks_like_product(r.text)][:3]
         for prod_url in candidates:
             pr = await fetch(client, prod_url)
             if pr is None or pr.status_code != 200:
