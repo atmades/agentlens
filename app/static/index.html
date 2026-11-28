@@ -45,21 +45,23 @@ ol.fixes{background:var(--card);border:1px solid var(--line);border-radius:12px;
 .recent a{display:inline-block;margin:0 8px 8px 0;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px;color:var(--ink);text-decoration:none}
 .loader{margin-top:20px;color:var(--mute);display:none}
 .fp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.fp p{margin:0 0 12px;color:var(--mute);font-size:15px}.fp details{margin-top:12px}.fp .sk{margin:16px 0 8px}.fp .cmd{max-height:none;margin:0 0 10px}.ghost{background:none;color:var(--ink);border:1px solid var(--line)}.fp summary{cursor:pointer;color:var(--acc);font-size:14px}.fp pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:#f6f4ef;border-radius:8px;padding:12px;max-height:420px;overflow:auto;margin:10px 0 0}
-footer{margin-top:64px;color:var(--mute);font-size:13px}
+.about{color:var(--mute);font-size:15px;max-width:720px;margin-top:48px}
+footer{margin-top:24px;color:var(--mute);font-size:13px}
 @media(max-width:600px){.top{grid-template-columns:1fr;justify-items:center;text-align:center}form{flex-direction:column}}
 </style>
 </head>
 <body><div class="wrap">
 <header><div class="logo">Agent<span>Lens</span><a class="by" href="https://maxim-nikitin.com" target="_blank">by Maxim Nikitin</a></div><nav><span class="langs" id="lg"><button data-l="en">EN</button><button data-l="es">ES</button><button data-l="ru">RU</button></span> <a href="https://github.com/atmades/agentlens" target="_blank">GitHub</a></nav></header>
-<h1 data-i="h1"></h1>
-<p class="lead" data-i="lead"></p>
-<form id="f"><input id="u" required><button id="b" data-i="btn"></button></form>
-<div class="examples"><span data-i="ex"></span> <a data-u="allbirds.com">allbirds.com</a><a data-u="gymshark.com">gymshark.com</a><a data-u="www.mercadolibre.com.ar">mercadolibre.com.ar</a></div>
+<h1 data-i="h1">Shoppers already ask AI where to buy. Can it see your store?</h1>
+<p class="lead" data-i="lead">A ~10-second check of whether ChatGPT, Claude, Perplexity and Gemini can see your store, prices and stock — plus a ready-made fix task for your developer's AI coding agent.</p>
+<form id="f"><input id="u" required><button id="b" data-i="btn">Check</button></form>
+<div class="examples"><span data-i="ex">Try:</span> <a data-u="allbirds.com">allbirds.com</a><a data-u="gymshark.com">gymshark.com</a><a data-u="www.mercadolibre.com.ar">mercadolibre.com.ar</a></div>
 <div class="loader" id="ld" data-i="loading"></div>
 <div class="err" id="e"></div>
 <section id="report"></section>
-<h3 data-i="recent"></h3><div class="recent" id="rc"></div>
-<footer data-i="footer"></footer>
+<h3 data-i="recent">Recent checks</h3><div class="recent" id="rc"></div>
+<p class="about" data-i="about">AgentLens checks access for 10 AI bots in robots.txt, anti-bot walls, content visible without JavaScript, product markup (price, currency, availability), sitemap, llms.txt, meta data, brand markup and shipping/returns links. You get a 0–100 score, a prioritized fix list, a preview of how an AI assistant would answer a shopper, and a fix prompt for Claude Code, Cursor or Codex.</p>
+<footer data-i="footer">Prototype. Checks only public pages, the way an AI crawler does (no JavaScript execution).</footer>
 </div>
 <script>
 const I={
@@ -87,9 +89,9 @@ const I={
   agentH:"Cómo le responderá un asistente de IA a un comprador",bots:"Acceso de bots de IA",all:"Todos los chequeos",allowed:"permitido",closed:"bloqueado",
   st:{pass:"OK",warn:"Atención",fail:"Problema"},see:"Veo",for:"por",noprice:"pero no veo el precio",avail:"disponibilidad",noavail:"disponibilidad desconocida",
   noprod:"No encontré ningún producto con datos legibles por máquina — no puedo recomendar esta tienda.",err:"Error"},};
-Object.assign(I.en,{fpH:"Hand it to your developer's AI agent",fpHint:"A ready task for Claude Code, Cursor or Codex: where to change, what to add (with code drafts) and how to verify.",cp:"Copy prompt",cpOk:"Copied ✓",show:"Show prompt",sk:"Or install the AgentLens skill once — your agent will audit, fix and re-check on its own (Claude Code / Codex):",skCp:"Copy install command"});
-Object.assign(I.es,{fpH:"Pásaselo al agente de IA de tu desarrollador",fpHint:"Una tarea lista para Claude Code, Cursor o Codex: dónde cambiar, qué agregar (con código) y cómo verificar.",cp:"Copiar prompt",cpOk:"Copiado ✓",show:"Ver prompt",sk:"O instala una vez el skill de AgentLens — tu agente analizará, arreglará y volverá a verificar solo (Claude Code / Codex):",skCp:"Copiar comando"});
-Object.assign(I.ru,{fpH:"Передайте ИИ-агенту разработчика",fpHint:"Готовое задание для Claude Code, Cursor или Codex: где менять, что добавить (с черновиками кода) и как проверить.",cp:"Скопировать промпт",cpOk:"Скопировано ✓",show:"Показать промпт",sk:"Или один раз установите скилл AgentLens — агент сам проверит, исправит и перепроверит (Claude Code / Codex):",skCp:"Скопировать команду"});
+Object.assign(I.en,{about:"AgentLens checks access for 10 AI bots in robots.txt, anti-bot walls, content visible without JavaScript, product markup (price, currency, availability), sitemap, llms.txt, meta data, brand markup and shipping/returns links. You get a 0–100 score, a prioritized fix list, a preview of how an AI assistant would answer a shopper, and a fix prompt for Claude Code, Cursor or Codex.",fpH:"Hand it to your developer's AI agent",fpHint:"A ready task for Claude Code, Cursor or Codex: where to change, what to add (with code drafts) and how to verify.",cp:"Copy prompt",cpOk:"Copied ✓",show:"Show prompt",sk:"Or install the AgentLens skill once — your agent will audit, fix and re-check on its own (Claude Code / Codex):",skCp:"Copy install command"});
+Object.assign(I.es,{about:"AgentLens revisa el acceso de 10 bots de IA en robots.txt, los muros anti-bots, el contenido visible sin JavaScript, el marcado de producto (precio, moneda, stock), sitemap, llms.txt, metadatos, marcado de marca y enlaces a envíos y devoluciones. Obtienes una puntuación de 0 a 100, una lista priorizada de arreglos, cómo respondería un asistente de IA a un comprador y un prompt de arreglos para Claude Code, Cursor o Codex.",fpH:"Pásaselo al agente de IA de tu desarrollador",fpHint:"Una tarea lista para Claude Code, Cursor o Codex: dónde cambiar, qué agregar (con código) y cómo verificar.",cp:"Copiar prompt",cpOk:"Copiado ✓",show:"Ver prompt",sk:"O instala una vez el skill de AgentLens — tu agente analizará, arreglará y volverá a verificar solo (Claude Code / Codex):",skCp:"Copiar comando"});
+Object.assign(I.ru,{about:"AgentLens проверяет доступ 10 ИИ-ботов в robots.txt, антибот-защиту, видимость контента без JavaScript, разметку товара (цена, валюта, наличие), sitemap, llms.txt, мета-данные, разметку бренда и ссылки на доставку и возврат. Вы получаете оценку 0–100, приоритетный список исправлений, пример ответа ИИ-ассистента покупателю и задание для Claude Code, Cursor или Codex.",fpH:"Передайте ИИ-агенту разработчика",fpHint:"Готовое задание для Claude Code, Cursor или Codex: где менять, что добавить (с черновиками кода) и как проверить.",cp:"Скопировать промпт",cpOk:"Скопировано ✓",show:"Показать промпт",sk:"Или один раз установите скилл AgentLens — агент сам проверит, исправит и перепроверит (Claude Code / Codex):",skCp:"Скопировать команду"});
 const SKILL_CMD=`mkdir -p ~/.claude/skills/agentlens-fix && curl -fsSL ${location.origin}/skill/SKILL.md -o ~/.claude/skills/agentlens-fix/SKILL.md`;
 let lang="en",last=null;
 try{const nl=navigator.language.slice(0,2);lang=localStorage.getItem("lang")||(I[nl]?nl:"en")}catch{}
