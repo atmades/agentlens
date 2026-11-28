@@ -1,5 +1,7 @@
 # AgentLens — can AI agents see your online store?
 
+**Audit your store for AI shopping agents — and get the fix as a ready prompt for your developer's AI coding agent.**
+
 **Live demo:** https://agentlens.maxim-nikitin.com
 *(free hosting sleeps when idle — the first load can take up to a minute)*
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AgentLens — как ИИ-агенты видят ваш магазин</title>
-<meta name="description" content="Бесплатный аудит интернет-магазина: видят ли ChatGPT, Claude, Perplexity и Gemini ваши товары, цены и наличие.">
+<meta name="description" content="Free audit of your online store for AI shopping agents (ChatGPT, Claude, Perplexity, Gemini) with a ready-made fix prompt for your developer's AI coding agent.">
 <style>
 :root{--bg:#f6f4ef;--ink:#16181d;--mute:#6b6f78;--line:#e2ded4;--card:#fff;--ok:#1f8a5b;--warn:#c98a0b;--bad:#c2412d;--acc:#3b3bd6}
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
@@ -60,7 +60,7 @@ footer{margin-top:64px;color:var(--mute);font-size:13px}
 <script>
 const I={
  ru:{title:"AgentLens — как ИИ-агенты видят ваш магазин",h1:"Покупатели уже спрашивают ИИ, где купить. Видит ли он ваш магазин?",
-  lead:"Проверим за ~10 секунд: пускаете ли вы ботов ChatGPT, Claude, Perplexity и Gemini, понимают ли они цену и наличие товара — и что исправить в первую очередь.",
+  lead:"Проверим за ~10 секунд, видят ли ChatGPT, Claude, Perplexity и Gemini ваш магазин, цены и наличие — и выдадим готовое задание на исправления для ИИ-агента вашего разработчика.",
   ph:"mystore.com или ссылка на Tiendanube / Shopify",btn:"Проверить",ex:"Примеры:",loading:"Сканируем robots.txt, sitemap, главную и карточку товара…",
   recent:"Недавние проверки",empty:"пока пусто",footer:"Прототип. Проверяет только публичные страницы, как это делает ИИ-краулер (без выполнения JavaScript).",
   of:"из 100",ready:"Готовность к ИИ-агентам. Ответ сайта:",ms:"мс",share:"Ссылка на отчёт:",fixes:"Что исправить в первую очередь",
@@ -68,7 +68,7 @@ const I={
   st:{pass:"OK",warn:"Внимание",fail:"Проблема"},see:"Вижу товар",for:"за",noprice:"но цену не вижу",avail:"наличие",noavail:"наличие неизвестно",
   noprod:"Не нашёл ни одного товара с машиночитаемыми данными — порекомендовать магазин не смогу.",err:"Ошибка"},
  en:{title:"AgentLens — how AI agents see your store",h1:"Shoppers already ask AI where to buy. Can it see your store?",
-  lead:"A ~10-second check: do you let ChatGPT, Claude, Perplexity and Gemini bots in, can they read your product price and availability — and what to fix first.",
+  lead:"A ~10-second check of whether ChatGPT, Claude, Perplexity and Gemini can see your store, prices and stock — plus a ready-made fix task for your developer's AI coding agent.",
   ph:"mystore.com or a Tiendanube / Shopify link",btn:"Check",ex:"Try:",loading:"Scanning robots.txt, sitemap, home page and a product page…",
   recent:"Recent checks",empty:"nothing yet",footer:"Prototype. Checks only public pages, the way an AI crawler does (no JavaScript execution).",
   of:"of 100",ready:"AI-agent readiness. Site response:",ms:"ms",share:"Report link:",fixes:"Fix these first",
@@ -76,7 +76,7 @@ const I={
   st:{pass:"Pass",warn:"Warning",fail:"Fail"},see:"I see",for:"for",noprice:"but I can't see the price",avail:"availability",noavail:"availability unknown",
   noprod:"I couldn't find any product with machine-readable data — I can't recommend this store.",err:"Error"},
  es:{title:"AgentLens — cómo ven tu tienda los agentes de IA",h1:"Tus clientes ya le preguntan a la IA dónde comprar. ¿Ve tu tienda?",
-  lead:"Un chequeo de ~10 segundos: ¿dejas entrar a los bots de ChatGPT, Claude, Perplexity y Gemini?, ¿pueden leer el precio y el stock de tus productos? — y qué arreglar primero.",
+  lead:"Un chequeo de ~10 segundos: ¿ven ChatGPT, Claude, Perplexity y Gemini tu tienda, tus precios y tu stock? — y una tarea lista para el agente de IA de tu desarrollador.",
   ph:"mitienda.com o un enlace de Tiendanube / Shopify",btn:"Analizar",ex:"Prueba:",loading:"Analizando robots.txt, sitemap, la página de inicio y una página de producto…",
   recent:"Análisis recientes",empty:"todavía nada",footer:"Prototipo. Solo revisa páginas públicas, como lo hace un crawler de IA (sin ejecutar JavaScript).",
   of:"de 100",ready:"Preparación para agentes de IA. Respuesta del sitio:",ms:"ms",share:"Enlace al informe:",fixes:"Arregla esto primero",
