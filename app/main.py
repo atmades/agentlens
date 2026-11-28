@@ -4,7 +4,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from . import db
@@ -90,6 +90,35 @@ def recent():
 @app.get("/healthz")
 def health():
     return {"ok": True, "storage": "postgres" if db.USE_PG else "sqlite"}
+
+
+@app.get("/skill/SKILL.md")
+def skill():
+    """Agent Skill for Claude Code / Codex: audit -> fix -> re-audit loop."""
+    return FileResponse(ROOT.parent / "skill" / "agentlens-fix" / "SKILL.md", media_type="text/markdown; charset=utf-8")
+
+
+# AgentLens passes its own audit: AI bots allowed, llms.txt published
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots():
+    return "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://agentlens.maxim-nikitin.com/sitemap.xml\n"
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    from fastapi import Response
+    urls = "".join(f"<url><loc>https://agentlens.maxim-nikitin.com{u}</loc></url>" for u in ("/", "/llms.txt", "/skill/SKILL.md"))
+    return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', media_type="application/xml")
+
+
+@app.get("/llms.txt", response_class=PlainTextResponse)
+def llms():
+    return ("# AgentLens\n\n> Audits an online store for AI shopping agents (ChatGPT, Claude, Perplexity, Gemini) and returns a score, "
+            "a prioritized fix list and a ready-made fix prompt for the developer's AI coding agent.\n\n"
+            "## Use\n- [Run an audit](https://agentlens.maxim-nikitin.com/): enter a store URL\n"
+            "- API: POST /api/audit with JSON {\"url\": \"store.com\"} -> report JSON (score, checks, facts, fix_prompt)\n"
+            "- [Agent Skill for Claude Code / Codex](https://agentlens.maxim-nikitin.com/skill/SKILL.md): audit -> fix -> re-audit loop\n\n"
+            "## Source\n- [GitHub](https://github.com/atmades/agentlens)\n")
 
 
 @app.get("/")

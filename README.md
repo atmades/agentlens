@@ -61,6 +61,35 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 
 **Security:** the server refuses to reach internal networks (SSRF protection, checked on every redirect) and limits each IP to 10 audits per minute.
 
+## Agent Skill: let the AI agent fix and re-check on its own
+
+`skill/agentlens-fix/SKILL.md` is an [Agent Skill](https://agentskills.io) for Claude Code / Codex. Install it once:
+
+```bash
+mkdir -p ~/.claude/skills/agentlens-fix && \
+curl -fsSL https://agentlens.maxim-nikitin.com/skill/SKILL.md -o ~/.claude/skills/agentlens-fix/SKILL.md
+```
+
+Then ask the agent, e.g. *"make our store readable for AI agents"*. It runs the AgentLens API, applies the fixes
+in your codebase (asking before touching training-crawler rules), and re-audits after deploy until the checks pass.
+
+## API
+
+```bash
+curl -s -X POST https://agentlens.maxim-nikitin.com/api/audit \
+  -H 'Content-Type: application/json' -d '{"url": "allbirds.com"}'
+```
+
+| Endpoint | Returns |
+|---|---|
+| `POST /api/audit` `{"url": "..."}` | Report JSON: `id`, `score`, `grade`, `checks[]` (`id`, `status`, `title`/`detail`/`fix` in en/es/ru), `bots`, `product`, `facts` (platform, blocked bots, missing fields…), `fix_prompt` (Markdown task for a coding agent) |
+| `GET /api/audit/{id}` | A saved report |
+| `GET /api/recent` | Last 8 audits |
+| `GET /skill/SKILL.md` | The Agent Skill |
+| `GET /healthz` | `{"ok": true, "storage": "postgres"}` |
+
+Limit: 10 audits per minute per IP. AgentLens dogfoods itself: it serves `robots.txt`, `sitemap.xml`, `llms.txt`, Open Graph and Organization JSON-LD.
+
 ## Code structure
 
 ```
@@ -70,6 +99,7 @@ app/
   main.py            API: POST /api/audit, GET /api/audit/{id}, GET /api/recent, /healthz; SQLite; rate limit; LLM
   audit.py           audit logic: fetching pages, checks, scoring
   static/index.html  the whole frontend (HTML + CSS + vanilla JS, no build step)
+skill/agentlens-fix/ Agent Skill: audit → fix → re-audit loop for coding agents
 tests/fixture/       a sample "store" for local testing
 render.yaml          Render deployment config
 ```

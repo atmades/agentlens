@@ -4,6 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AgentLens — как ИИ-агенты видят ваш магазин</title>
 <meta name="description" content="Free audit of your online store for AI shopping agents (ChatGPT, Claude, Perplexity, Gemini) with a ready-made fix prompt for your developer's AI coding agent.">
+<meta property="og:title" content="AgentLens — can AI agents see your online store?">
+<meta property="og:description" content="Audit your store for AI shopping agents and get the fix as a prompt for your AI coding agent.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://agentlens.maxim-nikitin.com/">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Organization","name":"AgentLens","url":"https://agentlens.maxim-nikitin.com","founder":{"@type":"Person","name":"Maxim Nikitin","url":"https://maxim-nikitin.com"},"sameAs":["https://github.com/atmades/agentlens"]},{"@context":"https://schema.org","@type":"WebSite","name":"AgentLens","url":"https://agentlens.maxim-nikitin.com"}]</script>
 <style>
 :root{--bg:#f6f4ef;--ink:#16181d;--mute:#6b6f78;--line:#e2ded4;--card:#fff;--ok:#1f8a5b;--warn:#c98a0b;--bad:#c2412d;--acc:#3b3bd6}
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
@@ -40,7 +44,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 ol.fixes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 16px 36px;margin:0}ol.fixes li{margin:6px 0}
 .recent a{display:inline-block;margin:0 8px 8px 0;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px;color:var(--ink);text-decoration:none}
 .loader{margin-top:20px;color:var(--mute);display:none}
-.fp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.fp p{margin:0 0 12px;color:var(--mute);font-size:15px}.fp details{margin-top:12px}.fp summary{cursor:pointer;color:var(--acc);font-size:14px}.fp pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:#f6f4ef;border-radius:8px;padding:12px;max-height:420px;overflow:auto;margin:10px 0 0}
+.fp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.fp p{margin:0 0 12px;color:var(--mute);font-size:15px}.fp details{margin-top:12px}.fp .sk{margin:16px 0 8px}.fp .cmd{max-height:none;margin:0 0 10px}.ghost{background:none;color:var(--ink);border:1px solid var(--line)}.fp summary{cursor:pointer;color:var(--acc);font-size:14px}.fp pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:#f6f4ef;border-radius:8px;padding:12px;max-height:420px;overflow:auto;margin:10px 0 0}
 footer{margin-top:64px;color:var(--mute);font-size:13px}
 @media(max-width:600px){.top{grid-template-columns:1fr;justify-items:center;text-align:center}form{flex-direction:column}}
 </style>
@@ -83,9 +87,10 @@ const I={
   agentH:"Cómo le responderá un asistente de IA a un comprador",bots:"Acceso de bots de IA",all:"Todos los chequeos",allowed:"permitido",closed:"bloqueado",
   st:{pass:"OK",warn:"Atención",fail:"Problema"},see:"Veo",for:"por",noprice:"pero no veo el precio",avail:"disponibilidad",noavail:"disponibilidad desconocida",
   noprod:"No encontré ningún producto con datos legibles por máquina — no puedo recomendar esta tienda.",err:"Error"},};
-Object.assign(I.en,{fpH:"Hand it to your developer's AI agent",fpHint:"A ready task for Claude Code, Cursor or Codex: where to change, what to add (with code drafts) and how to verify.",cp:"Copy prompt",cpOk:"Copied ✓",show:"Show prompt"});
-Object.assign(I.es,{fpH:"Pásaselo al agente de IA de tu desarrollador",fpHint:"Una tarea lista para Claude Code, Cursor o Codex: dónde cambiar, qué agregar (con código) y cómo verificar.",cp:"Copiar prompt",cpOk:"Copiado ✓",show:"Ver prompt"});
-Object.assign(I.ru,{fpH:"Передайте ИИ-агенту разработчика",fpHint:"Готовое задание для Claude Code, Cursor или Codex: где менять, что добавить (с черновиками кода) и как проверить.",cp:"Скопировать промпт",cpOk:"Скопировано ✓",show:"Показать промпт"});
+Object.assign(I.en,{fpH:"Hand it to your developer's AI agent",fpHint:"A ready task for Claude Code, Cursor or Codex: where to change, what to add (with code drafts) and how to verify.",cp:"Copy prompt",cpOk:"Copied ✓",show:"Show prompt",sk:"Or install the AgentLens skill once — your agent will audit, fix and re-check on its own (Claude Code / Codex):",skCp:"Copy install command"});
+Object.assign(I.es,{fpH:"Pásaselo al agente de IA de tu desarrollador",fpHint:"Una tarea lista para Claude Code, Cursor o Codex: dónde cambiar, qué agregar (con código) y cómo verificar.",cp:"Copiar prompt",cpOk:"Copiado ✓",show:"Ver prompt",sk:"O instala una vez el skill de AgentLens — tu agente analizará, arreglará y volverá a verificar solo (Claude Code / Codex):",skCp:"Copiar comando"});
+Object.assign(I.ru,{fpH:"Передайте ИИ-агенту разработчика",fpHint:"Готовое задание для Claude Code, Cursor или Codex: где менять, что добавить (с черновиками кода) и как проверить.",cp:"Скопировать промпт",cpOk:"Скопировано ✓",show:"Показать промпт",sk:"Или один раз установите скилл AgentLens — агент сам проверит, исправит и перепроверит (Claude Code / Codex):",skCp:"Скопировать команду"});
+const SKILL_CMD=`mkdir -p ~/.claude/skills/agentlens-fix && curl -fsSL ${location.origin}/skill/SKILL.md -o ~/.claude/skills/agentlens-fix/SKILL.md`;
 let lang="en",last=null;
 try{const nl=navigator.language.slice(0,2);lang=localStorage.getItem("lang")||(I[nl]?nl:"en")}catch{}
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -101,11 +106,13 @@ function render(r){
   <div class="top"><div class="dial" style="--p:${r.score};--c:${c}"><div><span><b>${r.score}</b><br><small>${d.of} · ${r.grade}</small></span></div></div>
   <div><h2>${esc(r.url)}</h2><p>${d.ready} ${r.load_ms} ${d.ms}.</p><div class="share">${d.share} <a href="${link}">${link}</a></div></div></div>
   ${r.top_fixes.length?`<h3>${d.fixes}</h3><ol class="fixes">${r.top_fixes.map(f=>`<li><b>${esc(t(f.title))}.</b> ${esc(t(f.fix))}</li>`).join("")}</ol>`:""}
-  ${r.fix_prompt?`<h3>${d.fpH}</h3><div class="fp"><p>${d.fpHint}</p><button id="cp">${d.cp}</button><details><summary>${d.show}</summary><pre>${esc(r.fix_prompt)}</pre></details></div>`:""}
+  ${r.fix_prompt?`<h3>${d.fpH}</h3><div class="fp"><p>${d.fpHint}</p><button id="cp">${d.cp}</button><details><summary>${d.show}</summary><pre>${esc(r.fix_prompt)}</pre></details><p class="sk">${d.sk}</p><pre class="cmd">${esc(SKILL_CMD)}</pre><button id="skc" class="ghost">${d.skCp}</button></div>`:""}
   <h3>${d.agentH}</h3><div class="agent">${agent}</div>
   <h3>${d.bots}</h3><div class="bots">${Object.entries(r.bots).map(([k,v])=>`<div class="bot"><span>${k}<small>${esc(t(v.label))}</small></span><span class="pill ${v.allowed?"pass":"fail"}">${v.allowed?d.allowed:d.closed}</span></div>`).join("")}</div>
   <h3>${d.all}</h3>${r.checks.map(x=>`<div class="check"><div class="h"><span>${esc(t(x.title))}</span><span class="pill ${x.status}">${d.st[x.status]}</span></div><p>${esc(t(x.detail))}</p>${x.fix?`<p class="fix">${esc(t(x.fix))}</p>`:""}</div>`).join("")}`;
   $("report").style.display="block";
+  const copy=async(t)=>{try{await navigator.clipboard.writeText(t)}catch{const x=document.createElement("textarea");x.value=t;document.body.append(x);x.select();document.execCommand("copy");x.remove()}};
+  if($("skc"))$("skc").onclick=async()=>{await copy(SKILL_CMD);$("skc").textContent=d.cpOk;setTimeout(()=>$("skc").textContent=d.skCp,2000)};
   if($("cp"))$("cp").onclick=async()=>{try{await navigator.clipboard.writeText(r.fix_prompt)}catch{const t=document.createElement("textarea");t.value=r.fix_prompt;document.body.append(t);t.select();document.execCommand("copy");t.remove()}$("cp").textContent=d.cpOk;setTimeout(()=>$("cp").textContent=d.cp,2000)};
 }
 async function recent(){const r=await fetch("/api/recent").then(r=>r.json()).catch(()=>[]);$("rc").innerHTML=r.map(x=>`<a href="/r/${x.id}">${esc(x.url.replace(/^https?:\/\//,""))} · ${x.score}</a>`).join("")||`<small>${I[lang].empty}</small>`}
