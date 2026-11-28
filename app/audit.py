@@ -27,6 +27,8 @@ AI_BOTS = {
 SEARCH_BOTS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
 SKIP_PRODUCT = re.compile(r"gift|regalo|card", re.I)
+# service URLs that only look like products: AJAX fragments, APIs, carts, feeds
+SKIP_PATH = re.compile(r"/(ajax|api|wp-json|graphql|cart|checkout|account|login)(/|$)|\.(json|xml|js)$", re.I)
 BOT_WALL = re.compile(r"captcha|just a moment|cf-chl|access denied|attention required|are you a robot|px-captcha|enable javascript and cookies", re.I)
 UA = "AgentLensAudit/1.0 (+https://github.com/atmades/agentlens)"
 ALLOW_PRIVATE = os.getenv("ALLOW_PRIVATE") == "1"
@@ -104,7 +106,7 @@ async def fetch(client, url):
 
 def is_product(u: str, base: str) -> bool:
     p = urlparse(u)
-    return p.netloc == urlparse(base).netloc and bool(PRODUCT_HINTS.search(p.path)) and not SKIP_PRODUCT.search(p.path)
+    return p.netloc == urlparse(base).netloc and bool(PRODUCT_HINTS.search(p.path)) and not SKIP_PRODUCT.search(p.path) and not SKIP_PATH.search(p.path)
 
 
 def product_from_sitemap(xml: str, base: str) -> list[str]:
