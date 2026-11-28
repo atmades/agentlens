@@ -32,7 +32,7 @@ Rules:
 - Use real data: replace every placeholder (`YOUR_BRAND`, social links, contacts) with values from this codebase or ask.
 - **Training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot, Applebot-Extended)**: unblocking them is the owner's
   business decision. Ask before changing their rules. Search/agent bots (OAI-SearchBot, ChatGPT-User, Claude-SearchBot,
-  Claude-User, PerplexityBot) should be allowed — that is how a store shows up in AI answers.
+  Claude-User, PerplexityBot, YandexBot, YandexAdditional) should be allowed on the home AND product pages — that is how a store shows up in AI answers.
 - Product JSON-LD: price and priceCurrency go inside `offers`; availability is `https://schema.org/InStock` or `OutOfStock`;
   skip `aggregateRating` if the store has no real reviews — never invent ratings.
 - If an item is not fixable in this codebase (e.g. robots.txt is controlled by the platform, or the WAF is in Cloudflare),

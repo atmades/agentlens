@@ -46,7 +46,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 
 | Check | Weight | Why it matters |
 |---|---|---|
-| AI bot access in robots.txt (10 bots: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended, Applebot-Extended, CCBot) | 20 | Blocked bot = store missing from answers |
+| AI bot access in robots.txt for the home **and** product page (13 bots: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Google-Extended, Applebot-Extended, CCBot, YandexBot, YandexAdditional, YandexAdditionalBot) | 20 | Blocked bot = store missing from answers (ChatGPT, Claude, Perplexity, Yandex Alice) |
 | Anti-bot protection doesn't serve a CAPTCHA | 20 | Otherwise the agent sees a placeholder |
 | Product markup: price, currency, availability, brand, sku/gtin, rating | 20 | No price/availability = no recommendation |
 | Content visible without JavaScript | 15 | AI crawlers don't run JS |

@@ -121,7 +121,7 @@ def build(report: dict, report_url: str) -> str | None:
         if cid == "robots":
             sb, blocked = f.get("search_blocked") or [], f.get("blocked") or []
             if sb:
-                out.append(f"What: these AI search/agent bots are blocked: {', '.join(sb)}. They fetch pages when a shopper asks ChatGPT/Claude/Perplexity — allow them. Keep existing rules for other bots:")
+                out.append(f"What: these AI search/agent bots are blocked: {', '.join(sb)}. They fetch pages when a shopper asks ChatGPT/Claude/Perplexity/Yandex Alice — allow them for the home page AND product pages (check Disallow rules on catalog paths too). Keep existing rules for other bots:")
                 out.append("```\n" + allow_block(sb) + "```")
             else:
                 out.append(f"What: only training crawlers are blocked ({', '.join(blocked)}). Search/agent bots are allowed, so the store can appear in AI answers. "

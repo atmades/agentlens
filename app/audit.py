@@ -23,8 +23,14 @@ AI_BOTS = {
     "Google-Extended": ("Gemini", "Gemini", "Gemini"),
     "Applebot-Extended": ("Apple Intelligence", "Apple Intelligence", "Apple Intelligence"),
     "CCBot": ("Common Crawl", "Common Crawl", "Common Crawl"),
+    "YandexBot": ("Яндекс Поиск", "Yandex Search", "Búsqueda de Yandex"),
+    "YandexAdditional": ("Яндекс: ИИ-ответы (Алиса)", "Yandex AI answers (Alice)", "Respuestas IA de Yandex (Alice)"),
+    "YandexAdditionalBot": ("Яндекс: ИИ-ответы (Алиса)", "Yandex AI answers (Alice)", "Respuestas IA de Yandex (Alice)"),
 }
-SEARCH_BOTS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot")
+# bots that fetch pages to answer shoppers (blocking them removes the store from AI answers)
+# YandexBot is included: Yandex AI answers only use pages its main crawler has indexed
+SEARCH_BOTS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot",
+               "YandexBot", "YandexAdditional", "YandexAdditionalBot")
 PRODUCT_HINTS = re.compile(r"(/(products?|productos?|produtos?|item)/[^/?#]+|/(catalog|katalog|shop|tienda|store)/[^/?#]+/[^/?#]+|/p/[A-Z]{2,4}\d{5,}|-_JM$)", re.I)
 SKIP_PRODUCT = re.compile(r"gift|regalo|card", re.I)
 # service URLs that only look like products: AJAX fragments, APIs, carts, feeds
@@ -204,22 +210,9 @@ async def run_audit(raw_url: str) -> dict:
         checks = []
         facts = {"platform": detect_platform(home.text, home.headers)}  # raw findings for the fix prompt
 
-        # 1. robots.txt for AI bots
+        # 1. robots.txt for AI bots (the check itself is added after a product page is found: we test both pages)
         robots_txt = robots.text if robots is not None and robots.status_code == 200 else ""
         rp = RobotFileParser(); rp.parse(robots_txt.splitlines())
-        bots = {b: {"label": L(*lbl), "allowed": rp.can_fetch(b, base + "/")} for b, lbl in AI_BOTS.items()}
-        blocked = [b for b, v in bots.items() if not v["allowed"]]
-        sb = [b for b in blocked if b in SEARCH_BOTS]
-        bl, sbl = ", ".join(blocked), ", ".join(sb)
-        facts.update(blocked=blocked, search_blocked=sb)
-        checks.append(check("robots", L("Доступ ИИ-ботов (robots.txt)", "AI bot access (robots.txt)", "Acceso de bots de IA (robots.txt)"), not sb, 20,
-                            L("Все поисковые/агентные боты допущены." if not blocked else f"Заблокированы: {bl}.",
-                              "All search/agent bots are allowed." if not blocked else f"Blocked: {bl}.",
-                              "Todos los bots de búsqueda/agentes tienen acceso." if not blocked else f"Bloqueados: {bl}."),
-                            L(f"Разрешите в robots.txt хотя бы поисковых ботов ({sbl}) — иначе магазин не попадёт в ответы ChatGPT/Claude/Perplexity.",
-                              f"Allow at least the search bots ({sbl}) in robots.txt — otherwise the store won't appear in ChatGPT/Claude/Perplexity answers.",
-                              f"Permite al menos los bots de búsqueda ({sbl}) en robots.txt — si no, la tienda no aparecerá en las respuestas de ChatGPT/Claude/Perplexity."),
-                            "pass" if not blocked else ("fail" if sb else "warn")))
 
         # 2. llms.txt
         has_llms = llms is not None and llms.status_code == 200 and len(llms.text.strip()) > 20 and "<html" not in llms.text[:500].lower()
@@ -328,6 +321,30 @@ async def run_audit(raw_url: str) -> dict:
                                L("Сделайте карточки товаров доступными по прямым ссылкам и добавьте их в sitemap.",
                                  "Make product pages reachable by direct links and add them to the sitemap.",
                                  "Haz que las páginas de producto sean accesibles con enlaces directos y agrégalas al sitemap."), "warn")]
+
+        # robots.txt verdict for the home page AND the product page, per bot
+        prod_url = facts.get("product_url")
+        bots = {}
+        for b, lbl in AI_BOTS.items():
+            home_ok = rp.can_fetch(b, base + "/")
+            prod_ok = rp.can_fetch(b, prod_url) if prod_url else True
+            bots[b] = {"label": L(*lbl), "allowed": home_ok and prod_ok, "home": home_ok, "product": prod_ok}
+        blocked = [b for b, v in bots.items() if not v["allowed"]]
+        sb = [b for b in blocked if b in SEARCH_BOTS]
+        prod_only = [b for b in blocked if bots[b]["home"]]
+        facts.update(blocked=blocked, search_blocked=sb, product_blocked=prod_only)
+        bl, sbl = ", ".join(blocked), ", ".join(sb)
+        po_ru = f" Карточки товаров закрыты для: {', '.join(prod_only)}." if prod_only else ""
+        po_en = f" Product pages are closed to: {', '.join(prod_only)}." if prod_only else ""
+        po_es = f" Las páginas de producto están cerradas para: {', '.join(prod_only)}." if prod_only else ""
+        checks.insert(0, check("robots", L("Доступ ИИ-ботов (robots.txt)", "AI bot access (robots.txt)", "Acceso de bots de IA (robots.txt)"), not sb, 20,
+                               L(("Все поисковые и агентные боты (включая Яндекс) видят главную и карточку товара." if not blocked else f"Заблокированы: {bl}.") + po_ru,
+                                 ("All search/agent bots (incl. Yandex) can open the home and product pages." if not blocked else f"Blocked: {bl}.") + po_en,
+                                 ("Todos los bots de búsqueda/agentes (incl. Yandex) ven la página de inicio y la de producto." if not blocked else f"Bloqueados: {bl}.") + po_es),
+                               L(f"Разрешите в robots.txt поисковых ботов ({sbl}) для главной и карточек товаров — иначе магазин не попадёт в ответы ChatGPT, Claude, Perplexity и Алисы.",
+                                 f"Allow the search bots ({sbl}) in robots.txt for the home and product pages — otherwise the store won't appear in ChatGPT, Claude, Perplexity or Yandex Alice answers.",
+                                 f"Permite los bots de búsqueda ({sbl}) en robots.txt para la página de inicio y las de producto — si no, la tienda no aparecerá en ChatGPT, Claude, Perplexity ni Alice de Yandex."),
+                               "pass" if not blocked else ("fail" if sb else "warn")))
 
         # 8. Shipping / returns policies — agents answer these questions
         pol_re = re.compile(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)", re.I)
