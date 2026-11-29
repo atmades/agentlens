@@ -388,9 +388,16 @@ def detect_app(html: str, aasa, assetlinks) -> dict:
     rustore = re.search(r'rustore\.ru/catalog/app/([\w.]+)', h, re.I)
     huawei = re.search(r'appgallery\.(?:huawei|cloud\.huawei)\.com/[^"\'\s<>]+', h, re.I)
     via = [n for n, m in (("page", ios or android or rustore or huawei),) if m]
+    # platforms (e.g. Shopify) serve EMPTY default association files for every store: count them only if they name an app
     a = _json(aasa)
-    if isinstance(a, dict) and ("applinks" in a or "webcredentials" in a):
-        via.append("apple-app-site-association")
+    if isinstance(a, dict):
+        ids = []
+        for d in (a.get("applinks") or {}).get("details") or []:
+            if isinstance(d, dict):
+                ids += [d["appID"]] if d.get("appID") else list(d.get("appIDs") or [])
+        ids += list((a.get("webcredentials") or {}).get("apps") or [])
+        if any(isinstance(x, str) and "." in x for x in ids):
+            via.append("apple-app-site-association")
     al = _json(assetlinks)
     pkgs = [x.get("target", {}).get("package_name") for x in al if isinstance(x, dict)] if isinstance(al, list) else []
     pkgs = [p for p in pkgs if p]
