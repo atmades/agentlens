@@ -324,6 +324,8 @@ async def run_audit(raw_url: str) -> dict:
                                  "Haz que las páginas de producto sean accesibles con enlaces directos y agrégalas al sitemap."), "warn")]
 
         # robots.txt verdict for the home page AND the product page, per bot
+        facts["store_signals"] = store_signals(home.text, facts["platform"], soup, bool(candidates), sm_text)
+        facts["is_store"] = bool(facts["store_signals"])
         prod_url = facts.get("product_url")
         bots = {}
         for b, lbl in AI_BOTS.items():
@@ -367,6 +369,28 @@ async def run_audit(raw_url: str) -> dict:
     fixes = sorted([c for c in checks if c["fix"]], key=lambda c: (c["status"] != "fail", -c["weight"]))
     return {"url": base, "score": score, "grade": grade(score), "load_ms": load_ms, "checks": checks,
             "bots": bots, "product": product, "facts": facts, "mobile_app": detect_app(home.text, aasa, assetlinks), "top_fixes": [{"title": c["title"], "fix": c["fix"]} for c in fixes[:5]]}
+
+
+CART = re.compile(r'href=["\'][^"\']*/(cart|carrito|carrinho|checkout|basket|korzina|корзина)\b|add[-_ ]?to[-_ ]?cart|añadir al carrito|agregar al carrito|'
+                  r'adicionar ao carrinho|в корзину|data-product-id|class=["\'][^"\']*\bprice\b', re.I)
+PRICE = re.compile(r'(?:[$€£₽]|\b(?:ARS|USD|EUR|BRL|MXN|CLP|COP|RUB|руб)\.?)\s?\d[\d.,\s]{1,9}\d|\d[\d.,\s]{1,9}\d\s?(?:[$€₽]|руб|ARS|USD)', re.I)
+
+
+def store_signals(html: str, platform: str, soup: BeautifulSoup, has_candidates: bool, sitemap: str) -> list[str]:
+    """Is this an online store at all? Cheap deterministic signals; an empty list means "not a store"
+    (the agent then doesn't spend LLM calls hunting for products that don't exist)."""
+    sig = []
+    if platform in ("shopify", "tiendanube", "woocommerce"):
+        sig.append(f"platform:{platform}")
+    if any(has_type(i, t) for i in jsonld_items(soup) for t in ("Product", "ProductGroup", "Offer", "AggregateOffer", "OnlineStore", "Store")):
+        sig.append("jsonld:product_or_store")
+    if CART.search(html[:400_000]):
+        sig.append("cart_or_add_to_cart")
+    if len(PRICE.findall(soup.get_text(" ", strip=True)[:60_000])) >= 3:
+        sig.append("prices_on_home")
+    if has_candidates or re.search(r"<loc>[^<]*(product|producto|produto|/catalog/[^<]+/[^<]+)", sitemap or "", re.I):
+        sig.append("product_urls")
+    return sig
 
 
 def _json(r):

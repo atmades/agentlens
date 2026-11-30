@@ -78,3 +78,20 @@ def test_catalog_wide_evidence_is_written_by_code():
     agent.evidence(rep, trace)
     assert "3" in rep["checks"][0]["detail"]["en"] and "catalog-wide" in rep["checks"][0]["detail"]["en"]
     assert trace["notes"].startswith("Checked 3 product page")
+
+
+def test_not_a_store_skips_the_model():
+    """No product hunting (and no LLM calls) on sites that are not stores; bot-wall checks still run elsewhere."""
+    async def must_not_call(_):
+        raise AssertionError("LLM must not be called for a non-store")
+    rep = {"url": "https://blog.example", "score": 80, "facts": {"is_store": False, "store_signals": []},
+           "checks": [{"id": "product_schema", "status": "warn", "weight": 20, "fix": None, "detail": {}},
+                      {"id": "bot_wall", "status": "pass", "weight": 20, "fix": None, "detail": {}},
+                      {"id": "ssr", "status": "pass", "weight": 15, "fix": None, "detail": {}}]}
+    r = asyncio.run(agent.investigate(rep, llm_call=must_not_call))
+    assert r["agent"]["stopped"] == "not_a_store" and r["agent"]["steps"] == []
+
+
+def test_not_a_store_still_investigates_bot_wall():
+    rep = {"facts": {"is_store": False}, "checks": [{"id": "product_schema", "status": "warn"}, {"id": "bot_wall", "status": "fail"}, {"id": "ssr", "status": "fail"}]}
+    assert agent.gaps(rep) == ["bot_wall", "tiny_text"]

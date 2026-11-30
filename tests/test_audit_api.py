@@ -26,6 +26,7 @@ def test_audit_simple_store(store):
     assert r["product"]["name"] == "Mate imperial" and r["product"]["price"] == "25000"
     assert r["facts"]["blocked"] == ["GPTBot"] and r["facts"]["search_blocked"] == []
     assert r["mobile_app"]["has_app"] is False
+    assert r["facts"]["is_store"] is True and "product_urls" in r["facts"]["store_signals"]
     assert 0 < r["score"] < 100 and r["grade"] in "ABCD"
     for x in r["checks"]:                             # every text in three languages
         assert set(x["title"]) == {"ru", "en", "es"} and set(x["detail"]) == {"ru", "en", "es"}

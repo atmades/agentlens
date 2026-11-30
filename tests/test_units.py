@@ -101,3 +101,25 @@ def test_fix_prompt_none_when_all_pass():
     for c in r["checks"]:
         c["status"], c["fix"] = "pass", None
     assert fixprompt.build(r, "x") is None
+
+
+def _signals(html, platform="custom", candidates=False, sitemap=""):
+    from bs4 import BeautifulSoup
+    return audit.store_signals(html, platform, BeautifulSoup(html, "html.parser"), candidates, sitemap)
+
+
+@pytest.mark.parametrize("html,platform,is_store", [
+    ('<a href="/cart">Cart</a>', "custom", True),
+    ("<button>Añadir al carrito</button>", "custom", True),
+    ("<p>Mate $ 25.000</p><p>Bombilla $ 9.000</p><p>Yerba $ 4.500</p>", "custom", True),
+    ('<script type="application/ld+json">{"@type":"Product","name":"x"}</script>', "custom", True),
+    ("<p>hi</p>", "shopify", True),
+    ("<h1>Portfolio</h1><p>Product designer since 2015. Contact me.</p>", "custom", False),
+    ("<h1>Blog</h1><p>We raised $5,000,000 in 2024.</p>", "custom", False),   # one sum is not a price list
+])
+def test_store_signals(html, platform, is_store):
+    assert bool(_signals(html, platform)) is is_store
+
+
+def test_store_signals_from_sitemap():
+    assert "product_urls" in _signals("<p>x</p>", sitemap="<loc>https://s.com/products/a</loc>")

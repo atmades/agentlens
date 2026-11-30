@@ -127,7 +127,8 @@ def gaps(report: dict) -> list[str]:
     c = {x["id"]: x for x in report["checks"]}
     g = []
     ps = c.get("product_schema")
-    if ps and ps["status"] != "pass":
+    is_store = report.get("facts", {}).get("is_store", True)  # older reports have no flag: assume a store
+    if ps and ps["status"] != "pass" and is_store:
         g.append("product_page_not_found" if not report["facts"].get("product_url") else "product_markup_missing")
     if c.get("bot_wall", {}).get("status") == "fail":
         g.append("bot_wall")
@@ -202,7 +203,8 @@ async def investigate(report: dict, llm_call=None) -> dict:
     trace = {"gaps": todo, "steps": [], "notes": "", "stopped": None, "model": os.getenv("LLM_AGENT_MODEL", "openai/gpt-oss-120b")}
     report["agent"] = trace
     if not todo:
-        trace["stopped"] = "nothing_to_investigate"
+        trace["stopped"] = "not_a_store" if report.get("facts", {}).get("is_store") is False else "nothing_to_investigate"
+        trace["seconds"] = 0
         return report
 
     base = report["url"]
