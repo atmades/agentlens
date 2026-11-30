@@ -62,10 +62,12 @@ def fence(text: str, limit: int = 1200) -> str:
 class Tools:
     def __init__(self, client: httpx.AsyncClient, base: str):
         self.c, self.base, self.host = client, base, urlparse(base).netloc
+        self.root = self.host.lower().removeprefix("www.")
 
     def _same_site(self, url: str) -> str:
         url = urljoin(self.base + "/", url)
-        if urlparse(url).netloc != self.host:
+        h = urlparse(url).netloc.lower()
+        if not (h == self.root or h.endswith("." + self.root)):  # same site incl. subdomains (www, us., shop.)
             raise ValueError("outside the audited site")
         return url
 
@@ -90,7 +92,8 @@ class Tools:
         for a in soup.find_all("a", href=True):
             u = urljoin(url, a["href"]).split("#")[0]
             p = urlparse(u)
-            if p.netloc != self.host or A.SKIP_PATH.search(p.path) or u in seen:
+            h = p.netloc.lower()
+            if not (h == self.root or h.endswith("." + self.root)) or A.SKIP_PATH.search(p.path) or u in seen:
                 continue
             if contains and contains.lower() not in u.lower():
                 continue
@@ -133,9 +136,18 @@ def gaps(report: dict) -> list[str]:
     return g
 
 
+PLAN = {
+    "bot_wall": "First: fetch_page(home, as_browser=false) and fetch_page(home, as_browser=true); compare text_chars and final_url.",
+    "tiny_text": "Compare bot vs browser on the home page (same two fetch_page calls) to tell a bot wall from a JavaScript-only site.",
+    "product_page_not_found": "read_sitemap(sitemap_hint) -> open a product child sitemap -> check_product on 2 sample URLs; else list_links on a category page.",
+    "product_markup_missing": "check_product on 2 OTHER product URLs (take them from the sitemap) to see if the whole catalog lacks markup.",
+}
+
+
 def summary_for_agent(report: dict) -> str:
     f = report.get("facts", {})
     return json.dumps({"site": report["url"], "score": report["score"], "gaps": gaps(report),
+                       "suggested_first_steps": [PLAN[g] for g in gaps(report)],
                        "checks": {x["id"]: x["status"] for x in report["checks"]},
                        "product_url_tried": f.get("product_url"), "platform": f.get("platform"),
                        "home_text_chars": f.get("text_len"), "sitemap_hint": report["url"] + "/sitemap.xml"})
@@ -195,7 +207,7 @@ async def investigate(report: dict, llm_call=None) -> dict:
 
     base = report["url"]
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "Audit summary:\n" + summary_for_agent(report)}]
-    t0, confirmed, found = time.monotonic(), {}, None
+    t0, confirmed, found, done_calls = time.monotonic(), {}, None, set()
 
     async def ssrf_hook(request):
         A.guard_ssrf(request.url.host)
@@ -237,7 +249,10 @@ async def investigate(report: dict, llm_call=None) -> dict:
                     found = pu if pu in confirmed else None  # only URLs the agent actually verified with check_product
                     trace["notes"] = re.sub(r"<[^>]+>", "", str(args.get("notes", "")))[:400]
                     result, done = {"ok": True}, True
+                elif (name, json.dumps(args, sort_keys=True)) in done_calls:
+                    result = {"error": "already called with the same arguments — try a different page or tool"}
                 else:
+                    done_calls.add((name, json.dumps(args, sort_keys=True)))
                     try:
                         result = await getattr(tools, name)(**{k: v for k, v in args.items() if k in ("url", "as_browser", "contains")})
                         if name == "check_product" and result.get("product_found"):
@@ -279,10 +294,29 @@ def evidence(report: dict, trace: dict):
         for c in report["checks"]:
             if c["id"] == "product_schema" and c["status"] != "pass":
                 c["detail"] = {k: v + extra for (k, v), extra in zip(c["detail"].items(), [
-                    f" Агент проверил ещё {n} карточек — разметки товара нет ни на одной: проблема всего каталога, а не одной страницы.",
+                    f" Агент проверил ещё карточек: {n} — разметки товара нет ни на одной: проблема всего каталога, а не одной страницы.",
                     f" The agent checked {n} more product pages — none has Product markup: it is a catalog-wide issue, not one page.",
                     f" El agente revisó {n} páginas de producto más — ninguna tiene marcado Product: es un problema de todo el catálogo."])} \
                     if list(c["detail"].keys()) == ["ru", "en", "es"] else c["detail"]
+    pages = [s for s in trace["steps"] if s["tool"] == "fetch_page" and "text_chars" in s["result"]]
+    bot = next((s["result"] for s in pages if not s["args"].get("as_browser")), None)
+    br = next((s["result"] for s in pages if s["args"].get("as_browser")), None)
+    if bot and br:
+        b, w = bot["text_chars"], br["text_chars"]
+        trace["bot_vs_browser"] = {"bot_chars": b, "browser_chars": w}
+        if w > 3 * max(b, 1) and w > 500:
+            add = (f" Агент сравнил: бот получил ~{b} символов текста, браузер — ~{w}. Контент есть, но ботам его не отдают.",
+                   f" The agent compared: a bot got ~{b} characters, a browser ~{w}. The content exists but bots don't get it.",
+                   f" El agente comparó: un bot recibió ~{b} caracteres, un navegador ~{w}. El contenido existe, pero no se entrega a los bots.")
+        elif w <= 500:
+            add = (f" Агент сравнил: и бот, и браузер получают мало текста (~{b} и ~{w}) — сайт отдаёт контент только через JavaScript или блокирует всех без исключения.",
+                   f" The agent compared: both a bot and a browser get little text (~{b} and ~{w}) — the site renders only with JavaScript or blocks all non-interactive clients.",
+                   f" El agente comparó: tanto el bot como el navegador reciben poco texto (~{b} y ~{w}) — el sitio solo renderiza con JavaScript o bloquea a todos.")
+        else:
+            add = None
+        for c in report["checks"]:
+            if add and c["id"] in ("bot_wall", "ssr") and c["status"] != "pass" and list(c["detail"].keys()) == ["ru", "en", "es"]:
+                c["detail"] = {k: v + a for (k, v), a in zip(c["detail"].items(), add)}
     if not trace["notes"]:
         trace["notes"] = (f"Checked {len(urls)} product page(s); {len(with_markup)} with Product markup." if urls else
                           f"Investigation stopped ({trace['stopped']}) after {len(trace['steps'])} step(s).")
