@@ -9,7 +9,7 @@ Design rules
   and nothing a page says can change the score or the report text (prompt-injection safe by construction).
 - Hard budget: max steps, wall-clock time and tokens. When it runs out, the baseline report is returned with a partial trace.
 """
-import json, os, re, time
+import asyncio, json, os, re, time
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -79,7 +79,7 @@ class Tools:
         text = soup.get_text(" ", strip=True)
         return {"status": r.status_code, "final_url": str(r.url), "title": (soup.title.string or "").strip()[:120] if soup.title else "",
                 "text_chars": len(text), "jsonld_types": types[:10], "og_type": og.get("content") if og else None,
-                "bot_wall_signals": bool(A.BOT_WALL.search(r.text)) and len(text) < 300, "snippet": fence(text, 600)}
+                "bot_wall_signals": bool(A.BOT_WALL.search(r.text)) and len(text) < 300, "snippet": fence(text, 300)}
 
     async def list_links(self, url, contains=""):
         url = self._same_site(url)
@@ -94,8 +94,8 @@ class Tools:
             if contains and contains.lower() not in u.lower():
                 continue
             seen.add(u)
-            out.append({"path": p.path + (("?" + p.query) if p.query else ""), "text": fence(a.get_text(" ", strip=True), 60)})
-            if len(out) >= 40:
+            out.append({"path": p.path + (("?" + p.query) if p.query else ""), "text": fence(a.get_text(" ", strip=True), 40)})
+            if len(out) >= 25:
                 break
         return {"count": len(out), "links": out}
 
@@ -148,7 +148,22 @@ def _with_reasoning(payload: dict) -> dict:
 
 
 async def llm(messages: list) -> dict:
-    """One OpenAI-compatible chat completion with tools (Groq, OpenAI, OpenRouter, Anthropic's OpenAI-compatible endpoint...)."""
+    """One OpenAI-compatible chat completion with tools (Groq, OpenAI, OpenRouter, Anthropic's OpenAI-compatible endpoint...).
+    Retries: rate limit (429) waits Retry-After (max 12 s), a malformed tool call (400 failed_generation) is retried once."""
+    for attempt in range(3):
+        try:
+            return await _llm_once(messages)
+        except httpx.HTTPStatusError as e:
+            code, body = e.response.status_code, e.response.text
+            if attempt < 2 and code == 429:
+                await asyncio.sleep(min(float(e.response.headers.get("retry-after") or 6), 12))
+            elif attempt < 1 and code == 400 and "failed_generation" in body:
+                continue
+            else:
+                raise
+
+
+async def _llm_once(messages: list) -> dict:
     async with httpx.AsyncClient(timeout=30) as c:
         r = await c.post(os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions",
                          headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
@@ -228,7 +243,7 @@ async def investigate(report: dict, llm_call=None) -> dict:
                         result = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
                 trace["steps"].append({"tool": name, "args": {k: v for k, v in args.items() if k != "notes"},
                                        "result": {k: v for k, v in result.items() if k not in ("snippet", "links", "sample")} if isinstance(result, dict) else {}})
-                msgs.append({"role": "tool", "tool_call_id": call.get("id", name), "content": json.dumps(result, ensure_ascii=False)[:2500]})
+                msgs.append({"role": "tool", "tool_call_id": call.get("id", name), "content": json.dumps(result, ensure_ascii=False)[:1500]})
             if done:
                 trace["stopped"] = "finished"
                 break
