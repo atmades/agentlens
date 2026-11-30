@@ -39,6 +39,17 @@ input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);font:in
 .acc{background:var(--acc);color:#000}
 .ghost{background:var(--soft);color:var(--fg);font-weight:500}
 .hint{margin:0;font-size:15px;color:var(--mute)}
+.deep{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);cursor:pointer;user-select:none}
+.deep input{position:absolute;opacity:0;width:1px;height:1px}
+.deep .sw{width:36px;height:20px;border-radius:999px;background:var(--soft);border:1px solid var(--line);position:relative;transition:background .2s}
+.deep .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mute);transition:transform .2s,background .2s}
+.deep input:checked+.sw{background:var(--acc);border-color:var(--acc)}.deep input:checked+.sw::after{transform:translateX(16px);background:#000}
+.deep input:focus-visible+.sw{outline:2px solid var(--acc);outline-offset:2px}
+.deep:has(input:checked){color:var(--fg)}
+.agentTag{font-size:12px;color:var(--acc-text);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.trace{list-style:none;margin:0 auto;padding:0;max-width:720px;width:100%;border-top:1px solid var(--line)}
+.trace li{display:flex;gap:14px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px;text-align:left}
+.trace .n{font-size:12px;color:var(--mute);min-width:22px}.trace code{font:13px 'JetBrains Mono',monospace;color:var(--mute);word-break:break-all}
 .err{color:var(--bad);font-size:15px;margin:0}
 .recent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font-size:13px}
 .recent a{border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none}
@@ -107,6 +118,7 @@ footer .links{display:flex;gap:16px}
   <div class="stage" id="stage">
     <h1 data-i="h1">Can AI agents<br>see your store?</h1>
     <form id="f"><label for="u" class="sr" data-i="label">Store address</label><input id="u" placeholder="mystore.com" autocomplete="url" required><button class="pill acc" id="go" data-i="check" style="font-size:16px;padding:0 28px;min-height:48px">Check</button></form>
+    <label class="deep" id="deepWrap"><input type="checkbox" id="deep"><span class="sw" aria-hidden="true"></span><span data-i="deep">Deep check with an AI agent · ~30 s</span></label>
     <p class="hint" id="hint" data-i="hint">See your store the way ChatGPT, Claude and Perplexity do. 10 seconds.</p>
     <p class="err" id="err" hidden></p>
     <div class="steps mono" id="steps" hidden></div>
@@ -114,7 +126,7 @@ footer .links{display:flex;gap:16px}
   </div>
   <div class="result" id="result">
     <div class="ring" id="ring"><div id="num">0</div></div>
-    <div class="domain" id="domain"></div>
+    <div class="domain" id="domain"></div><span class="agentTag mono" id="agentTag" hidden></span>
     <button class="pill acc" id="copyFix" style="font-size:17px;padding:0 32px;min-height:56px"></button>
     <div class="meta"><button id="share"></button><a href="/" data-i="again">Check another store</a></div>
     <a href="#details" data-i="more" style="font-size:14px;text-decoration:none">Details ↓</a>
@@ -154,6 +166,15 @@ const CHECK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke=
 const SUN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 const GROUPS=[["OpenAI",["GPTBot","OAI-SearchBot","ChatGPT-User"]],["Anthropic",["ClaudeBot","Claude-SearchBot","Claude-User"]],["Perplexity",["PerplexityBot"]],["Google",["Google-Extended"]],["Apple",["Applebot-Extended"]],["Common Crawl",["CCBot"]],["Yandex",["YandexBot","YandexAdditional","YandexAdditionalBot"]]];
+Object.assign(I.en,{deep:"Deep check with an AI agent · ~30 s",agentStep:"AI agent investigates",agentTag:()=>"AI agent",invH:"How the AI agent found out",invSum:(n,p,s)=>`AI agent: ${n} steps${p?`, ${p} product pages checked`:""}, ${s}s`,
+  tr:{fetch:(p,b,c)=>`Opened <code>${p}</code> as ${b?"a browser":"a bot"} — ${c} characters of text`,sitemap:(p,n)=>`Read the sitemap <code>${p}</code> — ${n} URLs`,links:(p,n)=>`Collected links on <code>${p}</code> — ${n}`,
+  product:(p,f)=>`Checked the product page <code>${p}</code> — ${f?"Product markup found":"no Product markup"}`,err:p=>`Tried <code>${p}</code> — not available`,dup:p=>`Skipped a repeated check of <code>${p}</code>`}});
+Object.assign(I.es,{deep:"Análisis profundo con un agente de IA · ~30 s",agentStep:"El agente de IA investiga",agentTag:()=>"agente de IA",invH:"Cómo lo averiguó el agente de IA",invSum:(n,p,s)=>`Agente de IA: ${n} pasos${p?`, ${p} páginas de producto revisadas`:""}, ${s} s`,
+  tr:{fetch:(p,b,c)=>`Abrió <code>${p}</code> como ${b?"navegador":"bot"} — ${c} caracteres de texto`,sitemap:(p,n)=>`Leyó el sitemap <code>${p}</code> — ${n} URLs`,links:(p,n)=>`Reunió enlaces en <code>${p}</code> — ${n}`,
+  product:(p,f)=>`Revisó la página de producto <code>${p}</code> — ${f?"tiene marcado Product":"sin marcado Product"}`,err:p=>`Intentó <code>${p}</code> — no disponible`,dup:p=>`Omitió una revisión repetida de <code>${p}</code>`}});
+Object.assign(I.ru,{deep:"Глубокая проверка ИИ-агентом · ~30 сек",agentStep:"ИИ-агент расследует",agentTag:()=>"ИИ-агент",invH:"Как ИИ-агент это выяснил",invSum:(n,p,s)=>`ИИ-агент: шагов — ${n}${p?`, проверено карточек — ${p}`:""}, ${s} с`,
+  tr:{fetch:(p,b,c)=>`Открыл <code>${p}</code> как ${b?"браузер":"бот"} — ${c} символов текста`,sitemap:(p,n)=>`Прочитал карту сайта <code>${p}</code> — адресов: ${n}`,links:(p,n)=>`Собрал ссылки на <code>${p}</code> — ${n}`,
+  product:(p,f)=>`Проверил карточку <code>${p}</code> — ${f?"разметка товара есть":"разметки товара нет"}`,err:p=>`Попробовал <code>${p}</code> — недоступно`,dup:p=>`Пропустил повторную проверку <code>${p}</code>`}});
 let lang="en",report=null,io=null;
 try{const nl=navigator.language.slice(0,2);lang=localStorage.getItem("lang")||(I[nl]?nl:"en")}catch{}
 const t=v=>v&&typeof v==="object"?(v[lang]??v.en):v;
@@ -171,11 +192,24 @@ function applyLang(){const d=I[lang];document.documentElement.lang=lang;document
   if(report)renderDetails(report);}
 document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{lang=b.dataset.l;try{localStorage.setItem("lang",lang)}catch{};applyLang()});
 
-function renderSteps(n,warnLast){const d=I[lang];$("steps").innerHTML=d.steps.map((l,i)=>{const done=n>i,warn=done&&i===3&&warnLast;
+function renderSteps(n,warnLast,deep){const d=I[lang];$("steps").innerHTML=(deep?[...d.steps,d.agentStep]:d.steps).map((l,i)=>{const done=n>i,warn=done&&i===3&&warnLast;
   const c=done?(warn?"warn":"ok"):n===i?"run":"";return `<div class="step ${c}"><span class="mk" aria-hidden="true">${done?(warn?"!":CHECK):""}</span><span>${l}</span></div>`}).join("")}
 
 function countTo(el,to,ms){const t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/ms);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)}
 
+function traceBlock(r,d){const a=r.agent;if(!a||!a.steps||!a.steps.length)return "";
+  const path=u=>esc(String(u||"/").replace(/^https?:\/\/[^/]+/,"")||"/");
+  const real=a.steps.filter(s=>s.tool!=="finish"&&!/already called/.test((s.result||{}).error||""));
+  const items=real.map((s,i)=>{const x=s.result||{},u=s.args&&s.args.url;let txt;
+    if(x.error)txt=/already called/.test(x.error)?d.tr.dup(path(u)):d.tr.err(path(u));
+    else if(s.tool==="fetch_page")txt=d.tr.fetch(path(u),!!(s.args&&s.args.as_browser),x.text_chars??0);
+    else if(s.tool==="read_sitemap")txt=d.tr.sitemap(path(u),x.total??0);
+    else if(s.tool==="list_links")txt=d.tr.links(path(u),x.count??0);
+    else if(s.tool==="check_product")txt=x.status&&x.status!==200?d.tr.err(path(u)):d.tr.product(path(u),!!x.product_found);
+    else return "";
+    return `<li><span class="n mono">${String(i+1).padStart(2,"0")}</span><span>${txt}</span></li>`}).join("");
+  const sum=d.invSum(real.length,a.checked_products||0,Math.round(a.seconds||0));
+  return items?`<section class="rv block center" style="gap:12px"><p style="margin:0;font-size:15px;color:var(--mute)">${sum}</p><details style="width:100%;max-width:720px"><summary>${d.invH}</summary><ol class="trace" style="margin-top:12px">${items}</ol></details></section>`:""}
 function appBlock(r,d){const a=r.mobile_app;if(!a)return "";
   if(a.has_app){const links=[a.ios&&`<a href="https://apps.apple.com/app/id${esc(a.ios)}" target="_blank" rel="noopener">App Store</a>`,a.android&&`<a href="https://play.google.com/store/apps/details?id=${esc(a.android)}" target="_blank" rel="noopener">Google Play</a>`,a.rustore&&`<a href="https://www.rustore.ru/catalog/app/${esc(a.rustore)}" target="_blank" rel="noopener">RuStore</a>`,a.huawei&&"AppGallery"].filter(Boolean);
     return `<section class="rv block center" style="gap:12px"><p style="margin:0;color:var(--mute);font-size:15px">${d.hasApp}${links.length?": "+links.join(" · "):""}</p></section>`}
@@ -187,6 +221,7 @@ function appBlock(r,d){const a=r.mobile_app;if(!a)return "";
       <a class="pill ghost" href="https://maxim-nikitin.com" target="_blank" rel="noopener" style="padding:0 24px;min-height:48px;font-size:16px">${d.appBtn}</a></div></section>`}
 function renderDetails(r){const d=I[lang];
   $("domain").textContent=r.url.replace(/^https?:\/\//,"");
+  const ag=r.agent&&r.agent.steps&&r.agent.steps.length;$("agentTag").hidden=!ag;if(ag)$("agentTag").textContent=d.agentTag(r.agent.steps.length,Math.round(r.agent.seconds||0));
   const fixes=r.checks.filter(c=>c.fix).sort((a,b)=>(a.status!=="fail")-(b.status!=="fail")||b.weight-a.weight);
   const p=r.product,avail=p&&p.availability?String(p.availability).replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase():"";
   const say=r.agent_answer?`“${esc(t(r.agent_answer))}”`:p?d.see(esc(p.name),p.price?esc(p.price+" "+(p.currency||"")):"",esc(avail)):d.noprod;
@@ -195,6 +230,7 @@ function renderDetails(r){const d=I[lang];
   <section class="rv block"><h2 style="text-align:center">${fixes.length?d.fixesN(fixes.length):d.noFix}</h2>
     ${fixes.length?`<div class="fixes">${fixes.map((c,i)=>`<div><span class="k mono" style="color:${c.status==="fail"?"var(--warn)":"var(--mute)"}">${String(i+1).padStart(2,"0")} · ${c.status==="fail"?d.high:d.medium}</span><span class="t">${esc(t(c.title))}</span><span class="d">${esc(t(c.fix))}</span></div>`).join("")}</div>`:""}
     ${r.fix_prompt?`<div class="act"><button class="pill acc" id="copyFix2" style="font-size:16px;padding:0 28px;min-height:52px">${d.copyFix}</button><p>${d.fixHint}</p><details><summary>${d.prompt}</summary><pre>${esc(r.fix_prompt)}</pre></details></div>`:""}</section>
+  ${traceBlock(r,d)}
   <section class="rv block center"><h2>${d.say}</h2><p class="quote">${say}</p></section>
   <section class="rv block"><h2 style="text-align:center">${d.botsN(ok,bots.length)}</h2>
     <div class="bots">${GROUPS.map(([co,names])=>{const list=names.filter(nm=>r.bots[nm]);return list.length?`<div><b>${co}</b><span class="chips">${list.map(nm=>`<span class="${r.bots[nm].allowed?"":"no"}" title="${esc(t(r.bots[nm].label))}"><i></i>${nm}</span>`).join("")}</span></div>`:""}).join("")}</div></section>
@@ -220,16 +256,21 @@ $("copyFix").onclick=()=>{if(report&&report.fix_prompt){copy(report.fix_prompt);
 $("share").onclick=()=>{if(report){copy(location.origin+"/r/"+report.id);flash($("share"),I[lang].share)}};
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-$("f").onsubmit=async e=>{e.preventDefault();const d=I[lang],url=$("u").value.trim();if(!url)return;
-  $("err").hidden=true;$("hint").hidden=true;$("recent").hidden=true;$("steps").hidden=false;$("go").disabled=true;
-  let n=0,res=null,failed=null;renderSteps(0);
-  const req=fetch("/api/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})})
-    .then(async r=>{const j=await r.json();if(!r.ok)throw new Error(t(j.detail)||d.err);res=j}).catch(x=>failed=x);
-  const timer=setInterval(()=>{if(n<3){n++;renderSteps(n)}},550);   // first 3 steps animate while the server works
-  await Promise.all([req,wait(3*550+200)]);clearInterval(timer);
-  if(failed){$("steps").hidden=true;$("hint").hidden=false;$("go").disabled=false;$("err").textContent=failed.message;$("err").hidden=false;return}
-  renderSteps(3);await wait(250);
-  renderSteps(4,res.checks.some(c=>c.id==="product_schema"&&c.status!=="pass"));await wait(600);
+async function callAudit(url,deep,d){
+  const post=ep=>fetch(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+  let r=await post(deep?"/api/agent-audit":"/api/audit");
+  if(deep&&r.status===501)r=await post("/api/audit");   // agent switched off on the server: fall back to the regular audit
+  const j=await r.json();if(!r.ok)throw new Error(t(j.detail)||d.err);return j}
+$("f").onsubmit=async e=>{e.preventDefault();const d=I[lang],url=$("u").value.trim(),deep=$("deep").checked;if(!url)return;
+  $("err").hidden=true;$("hint").hidden=true;$("recent").hidden=true;$("deepWrap").hidden=true;$("steps").hidden=false;$("go").disabled=true;
+  let n=0,res=null,failed=null;const last=deep?4:3;renderSteps(0,false,deep);
+  const req=callAudit(url,deep,d).then(j=>res=j).catch(x=>failed=x);
+  const timer=setInterval(()=>{if(n<last){n++;renderSteps(n,false,deep)}},deep?700:550);   // steps animate while the server works
+  await Promise.all([req,wait(last*(deep?700:550)+200)]);clearInterval(timer);
+  if(failed){$("steps").hidden=true;$("hint").hidden=false;$("deepWrap").hidden=false;$("go").disabled=false;$("err").textContent=failed.message;$("err").hidden=false;return}
+  const warn=res.checks.some(c=>c.id==="product_schema"&&c.status!=="pass");
+  renderSteps(last,warn,deep);await wait(250);
+  renderSteps(last+1,warn,deep);await wait(600);
   history.pushState(null,"","/r/"+res.id);showResult(res);};
 
 addEventListener("scroll",()=>{const sh=$("sheet");if(!sh.classList.contains("show"))return;
