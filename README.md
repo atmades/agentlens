@@ -146,6 +146,19 @@ uvicorn app.main:app --reload       # http://localhost:8000
 
 Environment variables (all optional): `DATABASE_URL` (Postgres, e.g. Neon — without it a local SQLite file is used), `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `DB_PATH`.
 
+## Tests and CI/CD
+
+```bash
+pip install -r requirements.txt pytest && python -m pytest
+```
+
+49 tests, ~1 s, no network: URL heuristics, robots.txt (incl. Yandex), app detection, fix prompt, full audits on local
+fixture stores (bot wall, Yandex blocked only on product pages), the HTTP API (SSRF, validation, rate limit), the agent
+with a scripted model (prompt injection, off-site tools, budget) and the frontend (JS syntax, en/es/ru keys match).
+
+GitHub Actions runs them on every push and pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+Render deploys `main` only after CI passes (`autoDeployTrigger: checksPass` in `render.yaml`).
+
 ## Deploy
 Render → New → Blueprint → this repository → Apply (config in `render.yaml`).
 Reports are stored in a free Neon Postgres database (`DATABASE_URL`), so shared links survive restarts and deploys.

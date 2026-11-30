@@ -3,6 +3,7 @@ services:
     name: agentlens
     runtime: python
     plan: free
+    autoDeployTrigger: checksPass   # deploy only after GitHub Actions CI is green
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz

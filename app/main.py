@@ -1,4 +1,5 @@
 import json, os, time, uuid
+from contextlib import asynccontextmanager
 from collections import defaultdict
 from pathlib import Path
 
@@ -12,12 +13,13 @@ from . import agent, fixprompt
 from .audit import AuditError, run_audit
 
 ROOT = Path(__file__).parent
-app = FastAPI(title="AgentLens API", version="1.0")
-
-
-@app.on_event("startup")
-def startup():
+@asynccontextmanager
+async def lifespan(_app):
     db.init()  # create the table if it does not exist yet
+    yield
+
+
+app = FastAPI(title="AgentLens API", version="1.0", lifespan=lifespan)
 
 
 class AuditIn(BaseModel):
