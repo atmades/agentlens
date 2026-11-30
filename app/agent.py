@@ -186,7 +186,11 @@ async def investigate(report: dict, llm_call=None) -> dict:
                 break
             try:
                 resp = await llm_call(msgs)
-            except Exception as e:  # model/API failure: keep the baseline report
+            except httpx.HTTPStatusError as e:  # model/API failure: keep the baseline report
+                body = re.sub(r"(sk|gsk|key)[-_A-Za-z0-9]{8,}", "[redacted]", e.response.text[:160])
+                trace["stopped"] = f"llm_error: HTTP {e.response.status_code} {body}"
+                break
+            except Exception as e:
                 trace["stopped"] = f"llm_error: {type(e).__name__}"
                 break
             msg = resp["choices"][0]["message"]
