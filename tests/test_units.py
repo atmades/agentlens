@@ -69,7 +69,7 @@ def test_detect_app_from_wellknown():
 
 
 @pytest.mark.parametrize("html,platform", [
-    ('<script src="https://cdn.shopify.com/s/x.js">', "shopify"), ("<!-- tiendanube -->", "tiendanube"),
+    ('<script src="https://cdn.shopify.com/s/x.js">', "shopify"), ('<link href="https://acdn.mitiendanube.com/stores/1/theme.css">', "tiendanube"), ("<p>Crea tu tienda con Tiendanube</p>", "custom"),
     ('<link href="/wp-content/plugins/woocommerce/a.css">', "woocommerce"), ("<p>hi</p>", "custom"),
 ])
 def test_detect_platform(html, platform):
@@ -111,14 +111,15 @@ def _signals(html, platform="custom", candidates=False, sitemap=""):
 @pytest.mark.parametrize("html,platform,is_store", [
     ('<a href="/cart">Cart</a>', "custom", True),
     ("<button>Añadir al carrito</button>", "custom", True),
-    ("<p>Mate $ 25.000</p><p>Bombilla $ 9.000</p><p>Yerba $ 4.500</p>", "custom", True),
+    ("<p>Mate $ 25.000</p><p>Bombilla $ 9.000</p><p>Yerba $ 4.500</p>", "custom", False),   # prices alone: could be a pricing page
+    ('<p>Plan $ 29</p><p>Pro $ 59</p><p>Max $ 99</p><a href="/signup">Start</a>', "custom", False),
     ('<script type="application/ld+json">{"@type":"Product","name":"x"}</script>', "custom", True),
     ("<p>hi</p>", "shopify", True),
     ("<h1>Portfolio</h1><p>Product designer since 2015. Contact me.</p>", "custom", False),
     ("<h1>Blog</h1><p>We raised $5,000,000 in 2024.</p>", "custom", False),   # one sum is not a price list
 ])
 def test_store_signals(html, platform, is_store):
-    assert bool(_signals(html, platform)) is is_store
+    assert any(x in audit.STRONG_SIGNALS for x in _signals(html, platform)) is is_store
 
 
 def test_store_signals_from_sitemap():

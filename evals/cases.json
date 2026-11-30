@@ -1,23 +1,229 @@
 {
-  "about": "Golden set: facts about real stores verified by hand (Nov 2026). Each expectation is [path, op, value]. Paths read the report JSON; agent.* is judged only in agent mode. Sites change over time: re-verify a case before treating a miss as a regression.",
-  "cases": [
-    {"url": "galleriaarben.ru", "why": "Bitrix store, /catalog/<section>/<item>/ URLs, no Product markup on any product page, native apps",
-     "expect": [["checks.robots", "eq", "pass"], ["checks.bot_wall", "eq", "pass"], ["checks.ssr", "eq", "pass"],
-                ["checks.product_schema", "eq", "fail"], ["facts.product_url", "contains", "/catalog/"], ["mobile_app.has_app", "eq", true],
-                ["mobile_app.rustore", "truthy", null], ["agent.checked_products", "gte", 2], ["agent.product_url", "falsy", null]]},
-    {"url": "allbirds.com", "why": "Shopify, ProductGroup markup, empty default .well-known files (no app)",
-     "expect": [["checks.robots", "eq", "pass"], ["facts.platform", "eq", "shopify"], ["product", "truthy", null],
-                ["checks.product_schema", "in", ["pass", "warn"]], ["mobile_app.has_app", "eq", false]]},
-    {"url": "gymshark.com", "why": "Bots get a 14-char placeholder; Android app via assetlinks",
-     "expect": [["checks.bot_wall", "eq", "fail"], ["checks.ssr", "eq", "fail"], ["mobile_app.has_app", "eq", true],
-                ["mobile_app.android", "eq", "com.gymshark.store"], ["agent.bot_vs_browser", "truthy", null]]},
-    {"url": "www.mercadolibre.com.ar", "why": "Marketplace blocking AI search/agent bots in robots.txt",
-     "expect": [["checks.robots", "eq", "fail"], ["facts.search_blocked", "contains", "ChatGPT-User"],
-                ["facts.search_blocked", "contains", "PerplexityBot"], ["mobile_app.has_app", "eq", true]]},
-    {"url": "www.tiendanube.com", "why": "Platform marketing site, not a store",
-     "expect": [["checks.robots", "eq", "pass"], ["checks.org_schema", "eq", "pass"], ["checks.ssr", "eq", "pass"]]},
-    {"url": "agentlens.maxim-nikitin.com", "why": "Dogfooding: AgentLens must pass its own non-store checks",
-     "expect": [["checks.robots", "eq", "pass"], ["checks.llms_txt", "eq", "pass"], ["checks.sitemap", "eq", "pass"],
-                ["checks.ssr", "eq", "pass"], ["checks.org_schema", "eq", "pass"]]}
-  ]
+ "about": "Golden set: facts about real stores verified by hand (Nov 2026). Each expectation is [path, op, value]. Paths read the report JSON; agent.* is judged only in agent mode. Sites change over time: re-verify a case before treating a miss as a regression.",
+ "cases": [
+  {
+   "url": "galleriaarben.ru",
+   "why": "Bitrix store, /catalog/<section>/<item>/ URLs, no Product markup on any product page, native apps",
+   "expect": [
+    [
+     "checks.robots",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.bot_wall",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.ssr",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.product_schema",
+     "eq",
+     "fail"
+    ],
+    [
+     "facts.product_url",
+     "contains",
+     "/catalog/"
+    ],
+    [
+     "mobile_app.has_app",
+     "eq",
+     true
+    ],
+    [
+     "mobile_app.rustore",
+     "truthy",
+     null
+    ],
+    [
+     "agent.checked_products",
+     "gte",
+     2
+    ],
+    [
+     "agent.product_url",
+     "falsy",
+     null
+    ]
+   ]
+  },
+  {
+   "url": "allbirds.com",
+   "why": "Shopify, ProductGroup markup, empty default .well-known files (no app)",
+   "expect": [
+    [
+     "checks.robots",
+     "eq",
+     "pass"
+    ],
+    [
+     "facts.platform",
+     "eq",
+     "shopify"
+    ],
+    [
+     "product",
+     "truthy",
+     null
+    ],
+    [
+     "checks.product_schema",
+     "in",
+     [
+      "pass",
+      "warn"
+     ]
+    ],
+    [
+     "mobile_app.has_app",
+     "eq",
+     false
+    ],
+    [
+     "facts.is_store",
+     "eq",
+     true
+    ]
+   ]
+  },
+  {
+   "url": "gymshark.com",
+   "why": "Bots get a 14-char placeholder; Android app via assetlinks",
+   "expect": [
+    [
+     "checks.bot_wall",
+     "eq",
+     "fail"
+    ],
+    [
+     "checks.ssr",
+     "eq",
+     "fail"
+    ],
+    [
+     "mobile_app.has_app",
+     "eq",
+     true
+    ],
+    [
+     "mobile_app.android",
+     "eq",
+     "com.gymshark.store"
+    ],
+    [
+     "agent.bot_vs_browser",
+     "truthy",
+     null
+    ],
+    [
+     "facts.is_store",
+     "eq",
+     true
+    ]
+   ]
+  },
+  {
+   "url": "www.mercadolibre.com.ar",
+   "why": "Marketplace blocking AI search/agent bots in robots.txt",
+   "expect": [
+    [
+     "checks.robots",
+     "eq",
+     "fail"
+    ],
+    [
+     "facts.search_blocked",
+     "contains",
+     "ChatGPT-User"
+    ],
+    [
+     "facts.search_blocked",
+     "contains",
+     "PerplexityBot"
+    ],
+    [
+     "mobile_app.has_app",
+     "eq",
+     true
+    ]
+   ]
+  },
+  {
+   "url": "www.tiendanube.com",
+   "why": "Platform marketing site, not a store",
+   "expect": [
+    [
+     "checks.robots",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.org_schema",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.ssr",
+     "eq",
+     "pass"
+    ],
+    [
+     "facts.is_store",
+     "eq",
+     false
+    ],
+    [
+     "agent.stopped",
+     "eq",
+     "not_a_store"
+    ]
+   ]
+  },
+  {
+   "url": "agentlens.maxim-nikitin.com",
+   "why": "Dogfooding: AgentLens must pass its own non-store checks",
+   "expect": [
+    [
+     "checks.robots",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.llms_txt",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.sitemap",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.ssr",
+     "eq",
+     "pass"
+    ],
+    [
+     "checks.org_schema",
+     "eq",
+     "pass"
+    ],
+    [
+     "facts.is_store",
+     "eq",
+     false
+    ],
+    [
+     "agent.stopped",
+     "eq",
+     "not_a_store"
+    ]
+   ]
+  }
+ ]
 }

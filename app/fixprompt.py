@@ -16,7 +16,8 @@ def detect_platform(html: str, headers) -> str:
     hdr = {k.lower(): v.lower() for k, v in dict(headers).items()}
     if "cdn.shopify.com" in h or "shopify.theme" in h or "x-shopid" in hdr or "shopify" in hdr.get("server", ""):
         return "shopify"
-    if "tiendanube" in h or "nuvemshop" in h or "d2r9epyceweg5n.cloudfront.net" in h:
+    # technical traces of a Tiendanube storefront (asset CDN, storefront JS), not the brand name in text
+    if re.search(r"mitiendanube\.com|nuvemshop\.com\.br/[^\"']*(?:static|assets)|d2r9epyceweg5n\.cloudfront\.net|\bLS\.store\b", h):
         return "tiendanube"
     if "woocommerce" in h or "wp-content/plugins/woocommerce" in h:
         return "woocommerce"

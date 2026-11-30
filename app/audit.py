@@ -325,7 +325,7 @@ async def run_audit(raw_url: str) -> dict:
 
         # robots.txt verdict for the home page AND the product page, per bot
         facts["store_signals"] = store_signals(home.text, facts["platform"], soup, bool(candidates), sm_text)
-        facts["is_store"] = bool(facts["store_signals"])
+        facts["is_store"] = any(x in STRONG_SIGNALS for x in facts["store_signals"])
         prod_url = facts.get("product_url")
         bots = {}
         for b, lbl in AI_BOTS.items():
@@ -374,6 +374,10 @@ async def run_audit(raw_url: str) -> dict:
 CART = re.compile(r'href=["\'][^"\']*/(cart|carrito|carrinho|checkout|basket|korzina|корзина)\b|add[-_ ]?to[-_ ]?cart|añadir al carrito|agregar al carrito|'
                   r'adicionar ao carrinho|в корзину|data-product-id|class=["\'][^"\']*\bprice\b', re.I)
 PRICE = re.compile(r'(?:[$€£₽]|\b(?:ARS|USD|EUR|BRL|MXN|CLP|COP|RUB|руб)\.?)\s?\d[\d.,\s]{1,9}\d|\d[\d.,\s]{1,9}\d\s?(?:[$€₽]|руб|ARS|USD)', re.I)
+
+
+# prices and product-ish sitemap URLs alone also appear on SaaS pricing pages and blogs: hints, not proof
+STRONG_SIGNALS = {"platform:shopify", "platform:tiendanube", "platform:woocommerce", "jsonld:product_or_store", "cart_or_add_to_cart"}
 
 
 def store_signals(html: str, platform: str, soup: BeautifulSoup, has_candidates: bool, sitemap: str) -> list[str]:
