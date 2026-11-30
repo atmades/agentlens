@@ -170,7 +170,7 @@ async def llm(messages: list) -> dict:
             code, body = e.response.status_code, e.response.text
             if attempt < 2 and code == 429:
                 await asyncio.sleep(min(float(e.response.headers.get("retry-after") or 6), 12))
-            elif attempt < 1 and code == 400 and "failed_generation" in body:
+            elif attempt < 1 and code == 400 and ("failed_generation" in body or "validation" in body.lower()):  # malformed tool call
                 continue
             else:
                 raise

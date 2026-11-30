@@ -90,6 +90,18 @@ Needs an OpenAI-compatible model with tool calling: `LLM_API_KEY` (+ optional `L
 default Groq `openai/gpt-oss-120b`). Without a key the endpoint answers 501. Tests: `python tests/test_agent.py`
 (scripted model, local fixture store with non-standard URLs and a prompt-injection attempt).
 
+## Evals
+
+[`evals/cases.json`](evals/cases.json) is a golden set of real stores with hand-verified facts (blocked bots, missing markup,
+native apps, bot walls). [`evals/run.py`](evals/run.py) runs every store in baseline and agent mode against a deployed instance
+and counts matched expectations:
+
+```bash
+python evals/run.py --base https://agentlens.maxim-nikitin.com
+```
+
+Latest run ([results](evals/results/20261130-1400.md)): **baseline 28/28, agent 31/31**, agent 7–30 s per store.
+
 ## API
 
 ```bash
@@ -118,6 +130,7 @@ app/
   audit.py           audit logic: fetching pages, checks, scoring
   static/index.html  the whole frontend (HTML + CSS + vanilla JS, no build step)
 skill/agentlens-fix/ Agent Skill: audit → fix → re-audit loop for coding agents
+evals/               golden set of real stores + runner (baseline vs agent)
 tests/fixture/       a sample "store" for local testing
 render.yaml          Render deployment config
 ```
