@@ -73,6 +73,23 @@ curl -fsSL https://agentlens.maxim-nikitin.com/skill/SKILL.md -o ~/.claude/skill
 Then ask the agent, e.g. *"make our store readable for AI agents"*. It runs the AgentLens API, applies the fixes
 in your codebase (asking before touching training-crawler rules), and re-audits after deploy until the checks pass.
 
+## Agent mode (beta)
+
+`POST /api/agent-audit` runs the regular audit and then an **investigation agent** on top of it
+([`app/agent.py`](app/agent.py)). The fixed audit checks become read-only tools; the LLM only decides what to look at next:
+
+- **product page not found** → reads the sitemap index, opens category pages, follows item links, confirms with the product check;
+- **product markup missing** → opens other product pages to tell "whole catalog" from "one odd page";
+- **bot wall / tiny text** → compares what a bot and a browser get.
+
+Guardrails: the score is always recomputed by code (the model never sets it); crawled text reaches the model only inside
+`<untrusted_page>` fences; tools are read-only and locked to the audited site; a product URL counts only if the agent verified
+it with the product check; hard budget on steps and time. Every step is returned as a trace in `report.agent`.
+
+Needs an OpenAI-compatible model with tool calling: `LLM_API_KEY` (+ optional `LLM_BASE_URL`, `LLM_AGENT_MODEL`,
+default Groq `llama-3.3-70b-versatile`). Without a key the endpoint answers 501. Tests: `python tests/test_agent.py`
+(scripted model, local fixture store with non-standard URLs and a prompt-injection attempt).
+
 ## API
 
 ```bash
@@ -83,6 +100,7 @@ curl -s -X POST https://agentlens.maxim-nikitin.com/api/audit \
 | Endpoint | Returns |
 |---|---|
 | `POST /api/audit` `{"url": "..."}` | Report JSON: `id`, `score`, `grade`, `checks[]` (`id`, `status`, `title`/`detail`/`fix` in en/es/ru), `bots`, `product`, `facts` (platform, blocked bots, missing fields…), `fix_prompt` (Markdown task for a coding agent) |
+| `POST /api/agent-audit` `{"url": "..."}` | Same report + `agent` trace (beta, needs `LLM_API_KEY`) |
 | `GET /api/audit/{id}` | A saved report |
 | `GET /api/recent` | Last 8 audits |
 | `GET /skill/SKILL.md` | The Agent Skill |

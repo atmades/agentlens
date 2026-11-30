@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from . import db
-from . import fixprompt
+from . import agent, fixprompt
 from .audit import AuditError, run_audit
 
 ROOT = Path(__file__).parent
@@ -60,11 +60,25 @@ async def llm_answer(report: dict) -> dict | None:
 
 @app.post("/api/audit")
 async def create_audit(body: AuditIn, request: Request):
-    rate_limit(request.headers.get("x-forwarded-for", request.client.host).split(",")[0])
+    return await _audit(body, request, use_agent=False)
+
+
+@app.post("/api/agent-audit")
+async def create_agent_audit(body: AuditIn, request: Request):
+    """Baseline audit + agent investigation. Needs an LLM with tool calling (LLM_API_KEY)."""
+    if not os.getenv("LLM_API_KEY"):
+        raise HTTPException(501, {"ru": "Агент выключен: не задан LLM_API_KEY", "en": "Agent is off: LLM_API_KEY is not set", "es": "El agente está apagado: falta LLM_API_KEY"})
+    return await _audit(body, request, use_agent=True)
+
+
+async def _audit(body: AuditIn, request: Request, use_agent: bool):
+    rate_limit(request.headers.get("x-forwarded-for", request.client.host).split(",")[0], limit=4 if use_agent else 10)
     try:
         report = await run_audit(body.url)
     except AuditError as e:
         raise HTTPException(400, e.msg)
+    if use_agent:
+        report = await agent.investigate(report)
     report["agent_answer"] = await llm_answer(report)
     rid = uuid.uuid4().hex[:10]
     report["id"] = rid
