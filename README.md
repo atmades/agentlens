@@ -57,7 +57,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 | llms.txt | 5 | Emerging "sitemap for LLMs" standard |
 
 4. **Score.** `score = Σ(weight × points) / Σ(weight) × 100`, where Pass = 1, Warning = 0.5, Fail = 0. Grades: A ≥ 85, B ≥ 70, C ≥ 50, otherwise D.
-5. **"Agent" answer.** Based on the data actually extracted, the report shows what an AI assistant could tell a shopper. With `LLM_API_KEY` set, a real LLM writes it (any OpenAI-compatible API, free Groq by default); without a key, a template is used.
+5. **"Agent" answer.** Based on the data actually extracted, the report shows what an AI assistant could tell a shopper. With `LLM_API_KEY` set, a real LLM writes it (any OpenAI-compatible API, Groq `openai/gpt-oss-20b` by default); without a key, a template is used.
 
 **Security:** the server refuses to reach internal networks (SSRF protection, checked on every redirect) and limits each IP to 10 audits per minute.
 
@@ -87,7 +87,7 @@ Guardrails: the score is always recomputed by code (the model never sets it); cr
 it with the product check; hard budget on steps and time. Every step is returned as a trace in `report.agent`.
 
 Needs an OpenAI-compatible model with tool calling: `LLM_API_KEY` (+ optional `LLM_BASE_URL`, `LLM_AGENT_MODEL`,
-default Groq `llama-3.3-70b-versatile`). Without a key the endpoint answers 501. Tests: `python tests/test_agent.py`
+default Groq `openai/gpt-oss-120b`). Without a key the endpoint answers 501. Tests: `python tests/test_agent.py`
 (scripted model, local fixture store with non-standard URLs and a prompt-injection attempt).
 
 ## API

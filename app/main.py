@@ -50,7 +50,7 @@ async def llm_answer(report: dict) -> dict | None:
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions",
                              headers={"Authorization": f"Bearer {key}"},
-                             json={"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "max_tokens": 700, "temperature": 0.2, "response_format": {"type": "json_object"},
+                             json={"model": os.getenv("LLM_MODEL", "openai/gpt-oss-20b"), "max_tokens": 1500, "temperature": 0.2, "reasoning_effort": "low", "response_format": {"type": "json_object"},
                                    "messages": [{"role": "user", "content": prompt}]})
             ans = json.loads(r.json()["choices"][0]["message"]["content"])
             return {"ru": ans["ru"], "en": ans["en"], "es": ans.get("es", ans["en"])}

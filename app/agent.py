@@ -140,13 +140,20 @@ def summary_for_agent(report: dict) -> str:
                        "home_text_chars": f.get("text_len"), "sitemap_hint": report["url"] + "/sitemap.xml"})
 
 
+def _with_reasoning(payload: dict) -> dict:
+    """gpt-oss models reason before answering: keep it short so the agent stays fast."""
+    if "gpt-oss" in payload["model"]:
+        payload["reasoning_effort"] = "low"
+    return payload
+
+
 async def llm(messages: list) -> dict:
     """One OpenAI-compatible chat completion with tools (Groq, OpenAI, OpenRouter, Anthropic's OpenAI-compatible endpoint...)."""
     async with httpx.AsyncClient(timeout=30) as c:
         r = await c.post(os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions",
                          headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
-                         json={"model": os.getenv("LLM_AGENT_MODEL", "llama-3.3-70b-versatile"), "temperature": 0,
-                               "max_tokens": 600, "messages": messages, "tools": TOOLS, "tool_choice": "auto"})
+                         json=_with_reasoning({"model": os.getenv("LLM_AGENT_MODEL", "openai/gpt-oss-120b"), "temperature": 0,
+                               "max_tokens": 2000, "messages": messages, "tools": TOOLS, "tool_choice": "auto"}))
         r.raise_for_status()
         return r.json()
 
@@ -164,7 +171,7 @@ async def investigate(report: dict, llm_call=None) -> dict:
     """Run the agent on top of a baseline report. Mutates and returns the report with report['agent'] = trace."""
     llm_call = llm_call or llm
     todo = gaps(report)
-    trace = {"gaps": todo, "steps": [], "notes": "", "stopped": None, "model": os.getenv("LLM_AGENT_MODEL", "llama-3.3-70b-versatile")}
+    trace = {"gaps": todo, "steps": [], "notes": "", "stopped": None, "model": os.getenv("LLM_AGENT_MODEL", "openai/gpt-oss-120b")}
     report["agent"] = trace
     if not todo:
         trace["stopped"] = "nothing_to_investigate"
