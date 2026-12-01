@@ -28,6 +28,9 @@ nav{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;a
 .lang{background:none;border:0;color:var(--mute);font:inherit;padding:8px;cursor:pointer}.lang.on{color:var(--fg)}
 .icon{background:var(--soft);border:0;color:var(--fg);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;margin-left:6px}
 .hero{position:sticky;top:61px;z-index:0;height:calc(100vh - 61px);min-height:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 24px;background:radial-gradient(ellipse 520px 320px at 50% 38%,var(--glow),transparent 70%)}
+.hero.done{height:calc(100vh - 61px - 150px);min-height:500px;padding-bottom:16px}
+.sheet.show{animation:peek .8s .3s cubic-bezier(.2,.7,.2,1) both}
+@keyframes peek{from{transform:translateY(60px);opacity:.0}to{transform:none;opacity:1}}
 .stage{display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;max-width:640px;transition:opacity .4s,transform .4s}
 .stage.out{opacity:0;transform:translateY(-12px);pointer-events:none}
 h1{margin:0;font-size:clamp(40px,7vw,60px);line-height:1.04;font-weight:600;letter-spacing:-.03em}
@@ -75,7 +78,7 @@ input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);font:in
 .sheet{display:none;position:relative;z-index:1;background:var(--sheet);-webkit-backdrop-filter:blur(28px) saturate(140%);backdrop-filter:blur(28px) saturate(140%);border-top:1px solid var(--sheet-b);border-radius:32px 32px 0 0;box-shadow:0 -30px 80px var(--shadow);transition:background-color .35s}
 .sheet.show{display:block}
 .sheet::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--dim);opacity:.5;margin:14px auto 0}
-#details{max-width:920px;margin:0 auto;padding:72px 24px 140px;display:flex;flex-direction:column;gap:140px}
+#details{max-width:920px;margin:0 auto;padding:36px 24px 140px;display:flex;flex-direction:column;gap:140px}
 .rv{opacity:0;transform:translateY(40px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
 .rv.in{opacity:1;transform:none}
 .block{display:flex;flex-direction:column;gap:32px}
@@ -104,7 +107,7 @@ pre{white-space:pre-wrap;font:13px/1.55 'JetBrains Mono',ui-monospace,monospace;
 footer{position:relative;z-index:1;background:var(--bg);border-top:1px solid var(--line2);padding:40px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;font-size:13px;color:var(--mute);transition:background-color .35s}
 footer p{margin:0;max-width:640px;line-height:1.55}
 footer .links{display:flex;gap:16px}
-@media(max-width:700px){nav{padding:12px 16px}.by{display:none}.bots>div{grid-template-columns:1fr;gap:8px}}
+@media(max-width:700px){#copyFix{font-size:15px!important;padding:0 20px!important}nav{padding:12px 16px}.by{display:none}.bots>div{grid-template-columns:1fr;gap:8px}}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.ring{transition:none}.result.show{animation:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -129,7 +132,6 @@ footer .links{display:flex;gap:16px}
     <div class="domain" id="domain"></div><span class="agentTag mono" id="agentTag" hidden></span>
     <button class="pill acc" id="copyFix" style="font-size:17px;padding:0 32px;min-height:56px"></button>
     <div class="meta"><button id="share"></button><a href="/" data-i="again">Check another store</a></div>
-    <a href="#details" data-i="more" style="font-size:14px;text-decoration:none">Details ↓</a>
   </div>
 </section>
 
@@ -227,7 +229,7 @@ function renderDetails(r){const d=I[lang];
   const say=r.agent_answer?`“${esc(t(r.agent_answer))}”`:p?d.see(esc(p.name),p.price?esc(p.price+" "+(p.currency||"")):"",esc(avail)):d.noprod;
   const bots=Object.entries(r.bots),ok=bots.filter(([,v])=>v.allowed).length;
   $("details").innerHTML=`
-  <section class="rv block"><h2 style="text-align:center">${fixes.length?d.fixesN(fixes.length):d.noFix}</h2>
+  <section class="rv in block"><h2 style="text-align:center">${fixes.length?d.fixesN(fixes.length):d.noFix}</h2>
     ${fixes.length?`<div class="fixes">${fixes.map((c,i)=>`<div><span class="k mono" style="color:${c.status==="fail"?"var(--warn)":"var(--mute)"}">${String(i+1).padStart(2,"0")} · ${c.status==="fail"?d.high:d.medium}</span><span class="t">${esc(t(c.title))}</span><span class="d">${esc(t(c.fix))}</span></div>`).join("")}</div>`:""}
     ${r.fix_prompt?`<div class="act"><button class="pill acc" id="copyFix2" style="font-size:16px;padding:0 28px;min-height:52px">${d.copyFix}</button><p>${d.fixHint}</p><details><summary>${d.prompt}</summary><pre>${esc(r.fix_prompt)}</pre></details></div>`:""}</section>
   ${traceBlock(r,d)}
@@ -247,7 +249,7 @@ function renderDetails(r){const d=I[lang];
 function showResult(r){report=r;
   $("stage").classList.add("out");
   setTimeout(()=>{$("stage").style.display="none";renderDetails(r);
-    $("ring").classList.toggle("hi",r.score>50);$("result").classList.add("show");$("sheet").classList.add("show");
+    $("ring").classList.toggle("hi",r.score>50);$("result").classList.add("show");$("sheet").classList.add("show");document.querySelector(".hero").classList.add("done");
     $("copyFix").hidden=!r.fix_prompt;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{$("ring").style.setProperty("--p",r.score);countTo($("num"),r.score,1400)}));
   },400);}
