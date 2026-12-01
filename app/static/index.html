@@ -73,6 +73,8 @@ input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);font:in
 .ring.hi{--c:color-mix(in oklch,#f5a524,#12a150 calc((var(--p) - 50)*2%))}
 .ring>div{width:200px;height:200px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:88px;font-weight:600;letter-spacing:-.04em;transition:background-color .35s}
 .domain{font-size:22px;font-weight:500}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#again{border:1px solid var(--line)}#again:hover{border-color:var(--fg)}
 .meta{font-size:13px;color:var(--mute);display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
 .meta button{background:none;border:0;color:var(--mute);font:inherit;cursor:pointer;text-decoration:underline;padding:0}
 .sheet{display:none;position:relative;z-index:1;background:var(--sheet);-webkit-backdrop-filter:blur(28px) saturate(140%);backdrop-filter:blur(28px) saturate(140%);border-top:1px solid var(--sheet-b);border-radius:32px 32px 0 0;box-shadow:0 -30px 80px var(--shadow);transition:background-color .35s}
@@ -107,7 +109,7 @@ pre{white-space:pre-wrap;font:13px/1.55 'JetBrains Mono',ui-monospace,monospace;
 footer{position:relative;z-index:1;background:var(--bg);border-top:1px solid var(--line2);padding:40px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;font-size:13px;color:var(--mute);transition:background-color .35s}
 footer p{margin:0;max-width:640px;line-height:1.55}
 footer .links{display:flex;gap:16px}
-@media(max-width:700px){#copyFix{font-size:15px!important;padding:0 20px!important}nav{padding:12px 16px}.by{display:none}.bots>div{grid-template-columns:1fr;gap:8px}}
+@media(max-width:700px){#copyFix{font-size:15px!important;padding:0 20px!important}.actions{flex-direction:column;align-items:stretch;width:100%;max-width:340px}nav{padding:12px 16px}.by{display:none}.bots>div{grid-template-columns:1fr;gap:8px}}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.ring{transition:none}.result.show{animation:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -130,8 +132,9 @@ footer .links{display:flex;gap:16px}
   <div class="result" id="result">
     <div class="ring" id="ring"><div id="num">0</div></div>
     <div class="domain" id="domain"></div><span class="agentTag mono" id="agentTag" hidden></span>
-    <button class="pill acc" id="copyFix" style="font-size:17px;padding:0 32px;min-height:56px"></button>
-    <div class="meta"><button id="share"></button><a href="/" data-i="again">Check another store</a></div>
+    <div class="actions"><button class="pill acc" id="copyFix" style="font-size:17px;padding:0 32px;min-height:56px"></button>
+      <a class="pill ghost" id="again" href="/" style="font-size:16px;padding:0 24px;min-height:56px;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg><span data-i="again">Check another store</span></a></div>
+    <div class="meta"><button id="share"></button></div>
   </div>
 </section>
 
