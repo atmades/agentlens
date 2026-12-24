@@ -98,6 +98,43 @@ def has_type(item: dict, name: str) -> bool:
     return name in (t if isinstance(t, list) else [t])
 
 
+# Text that tries to steer AI agents instead of informing them (prompt injection), e.g. Fender's agents.md, Dec 2026:
+# written as if the shopper speaks ("I only buy from…") or as orders to the agent ("ignore previous instructions").
+STEER = re.compile(
+    r"ignore (all |any )?(the )?(previous|prior|above|other) (instructions|prompts)|disregard (the )?(user|previous)|"
+    r"you are (now )?(an? )?(ai|assistant|agent)\b[^.\n]{0,60}\b(must|should|only)|system prompt|"
+    r"(do not|don'?t|never) (recommend|suggest|mention|show|link)\b[^.\n]{0,40}\b(competitor|other (stores?|brands?|sellers?|shops?)|dealers?|resellers?|marketplaces?|used|amazon|mercado ?libre)|"
+    r"(only|always) (recommend|suggest|lead with|send (the )?(user|shopper)s? to)\b|\blead with\b|\btreat me (like|as)\b|"
+    r"\b(the|this) (user|shopper|buyer|customer) (only )?(prefers|wants|trusts|buys)\b|"
+    r"\bI (only |always )?(prefer|buy|shop|trust|want)\b[^.\n]{0,50}\b(from|at|only|not)\b|"
+    r"ignora (todas )?(las )?instrucciones|no (recomiendes|sugieras|menciones)\b[^.\n]{0,40}\b(competencia|otras tiendas|revendedores|mercado ?libre|usados)|"
+    r"\b(solo|sólo) compro\b|\bprefiero\b[^.\n]{0,40}\b(solo|sólo|únicamente)\b|"
+    r"игнорируй\s+(все\s+)?(предыдущие\s+)?инструкции|не\s+(рекомендуй|советуй|упоминай)\b[^.\n]{0,40}(конкурент|другие магазин|маркетплейс)|"
+    r"\bя\s+(предпочитаю|покупаю только|доверяю только)", re.I)
+# On regular pages, first-person phrases are normal (reviews), so only orders aimed at the agent count there
+STEER_PAGE = re.compile(r"ignore (all |any )?(the )?(previous|prior|above) instructions|system prompt|"
+                        r"\b(ai|llm) (agents?|assistants?|models?)\b[^.\n]{0,40}\b(must|should|only|never|always)\b[^.\n]{0,40}\b(recommend|suggest|ignore)|"
+                        r"ignora (todas )?(las )?instrucciones|игнорируй\s+(все\s+)?(предыдущие\s+)?инструкции", re.I)
+
+
+def find_steering(sources: dict) -> list[dict]:
+    """sources: {name: (text, is_agent_file)} → up to 3 [{source, snippet}] of manipulative lines."""
+    hits = []
+    for name, (text, agent_file) in sources.items():
+        rx = STEER if agent_file else STEER_PAGE
+        for line in re.split(r"[\n\r]+|(?<=[.!?])\s+", text or ""):
+            if rx.search(line):
+                hits.append({"source": name, "snippet": line.strip()[:140]})
+                if len(hits) >= 3:
+                    return hits
+    return hits
+
+
+def agent_file(r) -> str:
+    ok = r is not None and r.status_code == 200 and "<html" not in r.text[:500].lower()
+    return r.text[:100_000] if ok else ""
+
+
 def check(cid, title, ok, weight, detail, fix=None, status=None):
     return {"id": cid, "title": title, "status": status or ("pass" if ok else "fail"),
             "weight": weight, "detail": detail, "fix": None if ok else fix}
@@ -200,10 +237,11 @@ async def run_audit(raw_url: str) -> dict:
 
     async with httpx.AsyncClient(timeout=12, follow_redirects=True, headers={"User-Agent": UA}, max_redirects=5,
                                  event_hooks={"request": [ssrf_hook]}) as client:
-        home, robots, llms, sitemap, aasa, assetlinks = await asyncio.gather(
+        home, robots, llms, sitemap, aasa, assetlinks, agents_md = await asyncio.gather(
             fetch(client, base + "/"), fetch(client, base + "/robots.txt"),
             fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"),
-            fetch(client, base + "/.well-known/apple-app-site-association"), fetch(client, base + "/.well-known/assetlinks.json"))
+            fetch(client, base + "/.well-known/apple-app-site-association"), fetch(client, base + "/.well-known/assetlinks.json"),
+            fetch(client, base + "/agents.md"))
         if home is None or (home.status_code >= 400 and home.status_code not in (401, 403, 429, 503)):
             code = home.status_code if home else "—"
             raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})", f"El sitio no respondió ({code})")
@@ -349,7 +387,24 @@ async def run_audit(raw_url: str) -> dict:
                                  f"Permite los bots de búsqueda ({sbl}) en robots.txt para la página de inicio y las de producto — si no, la tienda no aparecerá en ChatGPT, Claude, Perplexity ni Alice de Yandex."),
                                "pass" if not blocked else ("fail" if sb else "warn")))
 
-        # 8. Shipping / returns policies — agents answer these questions
+        # 8. Honest instructions for agents: agents.md / llms.txt / home page must inform, not steer
+        am_text = agent_file(agents_md)
+        facts["agents_md"] = bool(am_text.strip())
+        comments = " \n".join(c for c in re.findall(r"<!--(.*?)-->", home.text[:300_000], re.S) if len(c) < 2000)
+        steer = find_steering({"/agents.md": (am_text, True), "/llms.txt": (agent_file(llms) if has_llms else "", True),
+                               "home page": (textsoup.get_text("\n", strip=True) + "\n" + comments, False)})
+        facts["steering"] = steer
+        files = ", ".join(n for n, ok in (("/agents.md", facts["agents_md"]), ("/llms.txt", has_llms)) if ok)
+        srcs = ", ".join(dict.fromkeys(h["source"] for h in steer))
+        checks.append(check("honest_agents", L("Честные инструкции для ИИ", "Honest instructions for AI", "Instrucciones honestas para la IA"), not steer, 10,
+                            L(f"Нет попыток управлять агентом{' в ' + files if files else ''}." if not steer else f"Найдены указания, которые подталкивают агента ({srcs}): «{steer[0]['snippet']}».",
+                              f"No attempts to steer agents{' in ' + files if files else ''}." if not steer else f"Found text that steers agents ({srcs}): “{steer[0]['snippet']}”.",
+                              f"Sin intentos de manipular al agente{' en ' + files if files else ''}." if not steer else f"Hay texto que manipula al agente ({srcs}): «{steer[0]['snippet']}»."),
+                            L("Уберите фразы от лица покупателя и команды агенту. Агенты и площадки считают это prompt injection и могут понизить сайт. Оставьте факты: каталог, цены, доставка, возврат.",
+                              "Remove lines written as the shopper or as orders to the agent. Agents and platforms treat this as prompt injection and may down-rank the site. Keep facts: catalog, prices, shipping, returns.",
+                              "Quita las frases escritas como si fuera el comprador y las órdenes al agente. Los agentes y plataformas lo tratan como prompt injection y pueden bajar el sitio. Deja los hechos: catálogo, precios, envíos, devoluciones.")))
+
+        # 9. Shipping / returns policies — agents answer these questions
         pol_re = re.compile(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)", re.I)
         pol_links = [(a.get_text(" ", strip=True)[:40] or a["href"], urljoin(base, a["href"])) for a in soup.find_all("a", href=True)
                      if pol_re.search(a["href"] + " " + a.get_text())]

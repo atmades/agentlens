@@ -66,6 +66,7 @@ WHERE = {
         "woocommerce": "WooCommerce core outputs Product JSON-LD; fill missing product fields in the admin or extend it with your SEO plugin / `woocommerce_structured_data_product` filter.",
         "_": "The product page template: one `<script type=\"application/ld+json\">` with a schema.org Product.",
     },
+    "honest_agents": {"_": "The files and templates listed under Found (`/agents.md`, `/llms.txt`, home page template or hidden blocks/comments)."},
     "policies": {
         "shopify": "Shopify: Settings → Policies (shipping, refund), then add them to the footer menu (Online Store → Navigation → Footer menu).",
         "_": "The site footer: add links to the shipping and returns pages.",
@@ -159,6 +160,13 @@ def build(report: dict, report_url: str) -> str | None:
                 out.append(f"What: {pu} has no Product JSON-LD (or no product page was reachable). Add schema.org Product with "
                            "name, image, description, brand, sku/gtin and offers {price, priceCurrency, availability}.")
             out.append("Done when: the product page JSON-LD has all these fields and passes https://validator.schema.org.")
+        elif cid == "honest_agents":
+            hits = f.get("steering") or []
+            out.append("What: delete these lines. They speak as the shopper or give orders to the AI agent — agents treat that as prompt injection:")
+            out += [f"- {h['source']}: \"{h['snippet']}\"" for h in hits]
+            out.append("Replace them with plain facts agents can quote: what you sell, prices/currency, shipping areas and times, returns, official contacts. "
+                       "Saying where to buy officially is fine; telling the agent what the user wants is not.")
+            out.append("Done when: none of these files or pages contains first-person shopper preferences or instructions to the AI.")
         elif cid == "policies":
             out.append("What: link the shipping and returns pages from the footer of every page.")
             out.append("Done when: the home page HTML contains links to both pages.")
