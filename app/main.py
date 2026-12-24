@@ -131,6 +131,10 @@ def sitemap():
 def llms():
     return ("# AgentLens\n\n> Audits an online store for AI shopping agents (ChatGPT, Claude, Perplexity, Gemini) and returns a score, "
             "a prioritized fix list and a ready-made fix prompt for the developer's AI coding agent.\n\n"
+            "## Checks\n- AI bot access (robots.txt, 13 bots incl. Yandex), anti-bot walls, content without JavaScript\n"
+            "- Product JSON-LD, sitemap, llms.txt, meta data, Organization markup, shipping/returns links\n"
+            "- Honest instructions for AI: flags prompt injection in /agents.md, /llms.txt and the home page\n"
+            "- Agent checkout: Universal Commerce Protocol profile at /.well-known/ucp\n\n"
             "## Use\n- [Run an audit](https://agentlens.maxim-nikitin.com/): enter a store URL\n"
             "- API: POST /api/audit with JSON {\"url\": \"store.com\"} -> report JSON (score, checks, facts, fix_prompt)\n"
             "- [Agent Skill for Claude Code / Codex](https://agentlens.maxim-nikitin.com/skill/SKILL.md): audit -> fix -> re-audit loop\n\n"
