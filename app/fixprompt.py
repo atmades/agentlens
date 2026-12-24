@@ -67,6 +67,10 @@ WHERE = {
         "_": "The product page template: one `<script type=\"application/ld+json\">` with a schema.org Product.",
     },
     "honest_agents": {"_": "The files and templates listed under Found (`/agents.md`, `/llms.txt`, home page template or hidden blocks/comments)."},
+    "ucp": {
+        "shopify": "Shopify serves `/.well-known/ucp` for storefronts natively. If it's missing, check that the store isn't password-protected and that the online store is published; see https://shopify.dev/docs/agents.",
+        "_": "Your platform or backend: serve `/.well-known/ucp` as JSON per https://ucp.dev, pointing to an MCP endpoint with catalog, cart and checkout tools. Check first whether your platform or a plugin already provides it.",
+    },
     "policies": {
         "shopify": "Shopify: Settings → Policies (shipping, refund), then add them to the footer menu (Online Store → Navigation → Footer menu).",
         "_": "The site footer: add links to the shipping and returns pages.",
@@ -167,6 +171,15 @@ def build(report: dict, report_url: str) -> str | None:
             out.append("Replace them with plain facts agents can quote: what you sell, prices/currency, shipping areas and times, returns, official contacts. "
                        "Saying where to buy officially is fine; telling the agent what the user wants is not.")
             out.append("Done when: none of these files or pages contains first-person shopper preferences or instructions to the AI.")
+        elif cid == "ucp":
+            u = f.get("ucp")
+            if u:
+                need = [n for n, ok in (("catalog search/lookup", u.get("catalog")), ("checkout", u.get("checkout"))) if not ok]
+                out.append(f"What: the UCP profile ({u.get('version')}) lacks: {', '.join(need)}. Add these capabilities so agents can find products and complete buyer-approved orders.")
+            else:
+                out.append("What: publish a UCP profile so AI agents can search the catalog, build a cart and hand off a buyer-approved checkout. "
+                           "Optional for small stores — ask the owner if agent checkout is wanted before building a custom integration.")
+            out.append("Done when: `GET /.well-known/ucp` returns JSON with `ucp.capabilities` including catalog search and checkout.")
         elif cid == "policies":
             out.append("What: link the shipping and returns pages from the footer of every page.")
             out.append("Done when: the home page HTML contains links to both pages.")

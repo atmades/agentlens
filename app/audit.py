@@ -130,6 +130,22 @@ def find_steering(sources: dict) -> list[dict]:
     return hits
 
 
+def parse_ucp(r) -> dict | None:
+    """/.well-known/ucp → {version, capabilities (short names), catalog, checkout, endpoint} or None."""
+    try:
+        u = r.json().get("ucp") if r is not None and r.status_code == 200 else None
+    except ValueError:
+        return None
+    if not isinstance(u, dict) or not isinstance(u.get("capabilities"), dict):
+        return None
+    names = list(u["capabilities"])
+    short = [n.split("shopping.")[-1].split("common.")[-1] for n in names]
+    eps = [x.get("endpoint") for v in (u.get("services") or {}).values() if isinstance(v, list) for x in v if isinstance(x, dict) and x.get("endpoint")]
+    return {"version": str(u.get("version") or "?"), "capabilities": short,
+            "catalog": any("catalog" in n for n in names), "checkout": any(n.endswith("checkout") for n in names),
+            "endpoint": eps[0] if eps else None}
+
+
 def agent_file(r) -> str:
     ok = r is not None and r.status_code == 200 and "<html" not in r.text[:500].lower()
     return r.text[:100_000] if ok else ""
@@ -237,11 +253,11 @@ async def run_audit(raw_url: str) -> dict:
 
     async with httpx.AsyncClient(timeout=12, follow_redirects=True, headers={"User-Agent": UA}, max_redirects=5,
                                  event_hooks={"request": [ssrf_hook]}) as client:
-        home, robots, llms, sitemap, aasa, assetlinks, agents_md = await asyncio.gather(
+        home, robots, llms, sitemap, aasa, assetlinks, agents_md, ucp_r = await asyncio.gather(
             fetch(client, base + "/"), fetch(client, base + "/robots.txt"),
             fetch(client, base + "/llms.txt"), fetch(client, base + "/sitemap.xml"),
             fetch(client, base + "/.well-known/apple-app-site-association"), fetch(client, base + "/.well-known/assetlinks.json"),
-            fetch(client, base + "/agents.md"))
+            fetch(client, base + "/agents.md"), fetch(client, base + "/.well-known/ucp"))
         if home is None or (home.status_code >= 400 and home.status_code not in (401, 403, 429, 503)):
             code = home.status_code if home else "—"
             raise AuditError(f"Сайт не открылся ({code})", f"Site did not respond ({code})", f"El sitio no respondió ({code})")
@@ -404,7 +420,21 @@ async def run_audit(raw_url: str) -> dict:
                               "Remove lines written as the shopper or as orders to the agent. Agents and platforms treat this as prompt injection and may down-rank the site. Keep facts: catalog, prices, shipping, returns.",
                               "Quita las frases escritas como si fuera el comprador y las órdenes al agente. Los agentes y plataformas lo tratan como prompt injection y pueden bajar el sitio. Deja los hechos: catálogo, precios, envíos, devoluciones.")))
 
-        # 9. Shipping / returns policies — agents answer these questions
+        # 9. Agentic checkout: a Universal Commerce Protocol profile lets agents search, fill a cart and check out (ucp.dev)
+        ucp = parse_ucp(ucp_r)
+        facts["ucp"] = ucp
+        full = bool(ucp and ucp["catalog"] and ucp["checkout"])
+        caps = ", ".join(ucp["capabilities"][:6]) if ucp else ""
+        checks.append(check("ucp", L("Покупка через ИИ-агента (UCP)", "Agent checkout (UCP)", "Compra mediante agente de IA (UCP)"), full, 10,
+                            L(f"Есть профиль UCP {ucp['version']}: {caps}." if ucp else "Нет /.well-known/ucp — агент может читать магазин, но не может сам собрать корзину и оформить заказ.",
+                              f"UCP profile {ucp['version']} found: {caps}." if ucp else "No /.well-known/ucp — agents can read the store but can't build a cart or check out on their own.",
+                              f"Hay perfil UCP {ucp['version']}: {caps}." if ucp else "No hay /.well-known/ucp — los agentes leen la tienda pero no pueden armar el carrito ni pagar por su cuenta."),
+                            L("Опубликуйте профиль Universal Commerce Protocol (ucp.dev) с поиском по каталогу, корзиной и оформлением заказа.",
+                              "Publish a Universal Commerce Protocol profile (ucp.dev) with catalog search, cart and checkout.",
+                              "Publica un perfil de Universal Commerce Protocol (ucp.dev) con búsqueda en el catálogo, carrito y checkout."),
+                            "pass" if full else "warn"))
+
+        # 10. Shipping / returns policies — agents answer these questions
         pol_re = re.compile(r"(shipping|delivery|return|refund|env[ií]o|devoluci|доставк|возврат)", re.I)
         pol_links = [(a.get_text(" ", strip=True)[:40] or a["href"], urljoin(base, a["href"])) for a in soup.find_all("a", href=True)
                      if pol_re.search(a["href"] + " " + a.get_text())]

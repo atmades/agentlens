@@ -40,7 +40,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
                                                                                             └───────────────┘
 ```
 
-1. **Fetch.** The server downloads `robots.txt`, `llms.txt`, `agents.md`, `sitemap.xml` and the home page in parallel — without executing JavaScript, exactly like an AI crawler.
+1. **Fetch.** The server downloads `robots.txt`, `llms.txt`, `agents.md`, `.well-known/ucp`, `sitemap.xml` and the home page in parallel — without executing JavaScript, exactly like an AI crawler.
 2. **Find a product.** From the sitemap and home-page links it takes up to 3 product pages and looks for schema.org `Product` markup.
 3. **Check.** Each check returns Pass / Warning / Fail and has a weight:
 
@@ -56,6 +56,7 @@ Owners and marketers of online stores (Shopify, Tiendanube, WooCommerce, custom 
 | Shipping and returns links | 10 | Common shopper questions to the agent |
 | llms.txt | 5 | Emerging "sitemap for LLMs" standard |
 | Honest instructions for AI | 10 | `/agents.md`, `llms.txt` and the home page don't steer agents (lines written as the shopper, "ignore previous instructions", "don't recommend dealers") — prompt injection that agents and platforms may penalize |
+| Agent checkout (UCP) | 10 | `/.well-known/ucp` profile (ucp.dev) with catalog search and checkout, so agents can buy on the shopper's behalf. Missing = warning, not failure |
 
 4. **Score.** `score = Σ(weight × points) / Σ(weight) × 100`, where Pass = 1, Warning = 0.5, Fail = 0. Grades: A ≥ 85, B ≥ 70, C ≥ 50, otherwise D.
 5. **"Agent" answer.** Based on the data actually extracted, the report shows what an AI assistant could tell a shopper. With `LLM_API_KEY` set, a real LLM writes it (any OpenAI-compatible API, Groq `openai/gpt-oss-20b` by default); without a key, a template is used.

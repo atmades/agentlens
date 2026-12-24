@@ -105,3 +105,22 @@ def test_audit_honest_files_pass(make_store):
     })
     r = asyncio.run(audit.run_audit(url))
     assert next(x for x in r["checks"] if x["id"] == "honest_agents")["status"] == "pass"
+
+
+UCP = '{"ucp":{"version":"2026-08-25","services":{"dev.ucp.shopping":[{"transport":"mcp","endpoint":"https://x/api/ucp/mcp"}]},"capabilities":{%s}}}'
+
+
+def test_audit_ucp_full_profile_passes(make_store):
+    page = '<html lang="en"><title>T</title><body>' + "text " * 120 + "</body></html>"
+    full = make_store({"index.html": page, ".well-known/ucp": UCP % '"dev.ucp.shopping.catalog.search":[{}],"dev.ucp.shopping.cart":[{}],"dev.ucp.shopping.checkout":[{}]'})
+    r = asyncio.run(audit.run_audit(full))
+    c = next(x for x in r["checks"] if x["id"] == "ucp")
+    assert c["status"] == "pass" and r["facts"]["ucp"]["endpoint"] == "https://x/api/ucp/mcp"
+
+
+def test_audit_ucp_missing_is_warn(store):
+    r = asyncio.run(audit.run_audit(store))
+    c = next(x for x in r["checks"] if x["id"] == "ucp")
+    assert c["status"] == "warn" and r["facts"]["ucp"] is None
+    from app import fixprompt
+    assert "/.well-known/ucp" in fixprompt.build(r, "http://x/r/1")
